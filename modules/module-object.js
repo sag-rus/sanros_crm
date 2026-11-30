@@ -2182,8 +2182,19 @@ function comfort_booking_panel(){
     var directionFilter=$('<details class="cb-direction-filter" style="position:relative">').appendTo(form);
     var directionTitle=$('<summary class="btn btn-default" aria-label="Направления">').text('Все направления ▾').appendTo(directionFilter);
     var directionMenu=$('<div style="position:absolute;z-index:1000;top:100%;left:0;background:#fff;border:1px solid #ccc;border-radius:4px;padding:10px;width:360px;max-width:80vw;box-shadow:0 6px 12px rgba(0,0,0,.15)">').appendTo(directionFilter);
+    var directionSearch=$('<input type="search" class="form-control input-sm" placeholder="Найти направление" aria-label="Поиск направления" style="width:100%;margin-bottom:6px">').appendTo(directionMenu);
     var clearDirections=$('<button type="button" class="btn btn-link">').text('Все направления').prop('disabled',true).appendTo(directionMenu);
     var directionChoices=$('<div class="cb-direction-choices" style="max-height:320px;overflow:auto" role="group" aria-label="Выберите направления">').appendTo(directionMenu);
+    var directionEmpty=$('<p class="text-muted" role="status" style="margin:8px 0 0">').text('Направления не найдены').hide().appendTo(directionMenu);
+    function filterDirections(){
+        var query=$.trim(directionSearch.val()).toLowerCase().replace(/ё/g,'е'),count=0;
+        directionChoices.children('label').each(function(){
+            var match=$(this).text().toLowerCase().replace(/ё/g,'е').indexOf(query)!==-1;
+            $(this).toggle(match);if(match)count++;
+        });
+        directionEmpty.toggle(count===0);
+    }
+    directionSearch.on('input search',function(){filterDirections();directionChoices.scrollTop(0);}).on('keydown',function(e){if(e.key==='Enter'||e.which===13)e.preventDefault();});
     function directionCaption(){directionTitle.text(selectedDirections.length?'Направления: '+selectedDirections.length+' ▾':'Все направления ▾');}
     function renderDirections(items){
         var scroll=directionChoices.scrollTop();directionChoices.empty();clearDirections.prop('disabled',busy);
@@ -2196,7 +2207,7 @@ function comfort_booking_panel(){
             });
             label.append(document.createTextNode(item.name));
         });
-        directionChoices.scrollTop(scroll);directionCaption();
+        filterDirections();directionChoices.scrollTop(scroll);directionCaption();
     }
     clearDirections.on('click',function(){if(busy)return;selectedDirections=[];directionChoices.find('input').prop('checked',false);directionCaption();});
     $('<button type="submit" class="btn btn-primary" style="margin-left:8px">').text('Найти').appendTo(form);
@@ -2404,7 +2415,7 @@ function comfort_booking_panel(){
         $('<button type="button" class="btn btn-default">').text('Отмена').on('click',function(){if(!busy)modal.modal('hide');}).appendTo(footer);
         modal.on('hidden.bs.modal',function(){modal.remove();}).modal({backdrop:'static',keyboard:false});
     }
-    reset.on('click',function(){search.val('');status.val('');typeFilter.val('0');selectedDirections=[];appliedDirections=[];directionCaption();page=1;load();});
+    reset.on('click',function(){search.val('');status.val('');typeFilter.val('0');selectedDirections=[];appliedDirections=[];directionSearch.val('');filterDirections();directionCaption();page=1;load();});
     refresh.on('click',function(){if(!busy)load();});
     form.on('submit',function(e){e.preventDefault();if(busy)return;appliedDirections=selectedDirections.slice();directionFilter.prop('open',false);page=1;load();});
     search.on('input',function(){clearTimeout(timer);page=1;timer=setTimeout(load,350);});
