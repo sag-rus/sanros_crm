@@ -2178,7 +2178,7 @@ function comfort_booking_panel(){
     $.each(labels,function(key,text){$('<option>').val(key).text(text).appendTo(status);});
     var typeFilter=$('<select class="form-control" aria-label="Тип объекта" style="width:auto;max-width:220px">').prop('disabled',true).appendTo(form);
     $('<option value="0">').text('Все типы объектов').appendTo(typeFilter);
-    var selectedDirections=[];
+    var selectedDirections=[],appliedDirections=[];
     var directionFilter=$('<details class="cb-direction-filter" style="position:relative">').appendTo(form);
     var directionTitle=$('<summary class="btn btn-default" aria-label="Направления">').text('Все направления ▾').appendTo(directionFilter);
     var directionMenu=$('<div style="position:absolute;z-index:1000;top:100%;left:0;background:#fff;border:1px solid #ccc;border-radius:4px;padding:10px;width:360px;max-width:80vw;box-shadow:0 6px 12px rgba(0,0,0,.15)">').appendTo(directionFilter);
@@ -2192,13 +2192,13 @@ function comfort_booking_panel(){
             $('<input type="checkbox" style="margin-right:6px">').val(id).prop('checked',selectedDirections.indexOf(id)!==-1).prop('disabled',busy).appendTo(label).on('change',function(){
                 selectedDirections=selectedDirections.filter(function(value){return value!==id;});
                 if(this.checked)selectedDirections.push(id);
-                directionCaption();page=1;load();
+                directionCaption();
             });
             label.append(document.createTextNode(item.name));
         });
         directionChoices.scrollTop(scroll);directionCaption();
     }
-    clearDirections.on('click',function(){if(busy)return;selectedDirections=[];directionCaption();page=1;load();});
+    clearDirections.on('click',function(){if(busy)return;selectedDirections=[];directionChoices.find('input').prop('checked',false);directionCaption();});
     $('<button type="submit" class="btn btn-primary" style="margin-left:8px">').text('Найти').appendTo(form);
     var reset=$('<button type="button" class="btn btn-default">').text('Сброс').appendTo(form);
     var size=$('<select class="form-control" aria-label="Объектов на странице" style="width:auto;margin-left:auto">');
@@ -2319,7 +2319,7 @@ function comfort_booking_panel(){
     function load(notice){
         if(busy)return;selected={};fetching=true;render();
         clearTimeout(timer);var seq=++sequence;if(xhr)xhr.abort();loading.show();refresh.prop('disabled',true);message.empty().removeClass('alert alert-danger');
-        xhr=$.ajax({url:'comfort_booking.php',type:'POST',dataType:'json',timeout:45000,data:{action:'list',page:page,perPage:size.val(),search:search.val(),status:status.val(),typeId:typeFilter.val(),directionIds:JSON.stringify(selectedDirections)}})
+        xhr=$.ajax({url:'comfort_booking.php',type:'POST',dataType:'json',timeout:45000,data:{action:'list',page:page,perPage:size.val(),search:search.val(),status:status.val(),typeId:typeFilter.val(),directionIds:JSON.stringify(appliedDirections)}})
             .done(function(result){
                 if(seq!==sequence||!$.contains(document,root[0]))return;
                 var selectedType=typeFilter.val();typeFilter.empty();
@@ -2404,9 +2404,9 @@ function comfort_booking_panel(){
         $('<button type="button" class="btn btn-default">').text('Отмена').on('click',function(){if(!busy)modal.modal('hide');}).appendTo(footer);
         modal.on('hidden.bs.modal',function(){modal.remove();}).modal({backdrop:'static',keyboard:false});
     }
-    reset.on('click',function(){search.val('');status.val('');typeFilter.val('0');selectedDirections=[];directionCaption();page=1;load();});
+    reset.on('click',function(){search.val('');status.val('');typeFilter.val('0');selectedDirections=[];appliedDirections=[];directionCaption();page=1;load();});
     refresh.on('click',function(){if(!busy)load();});
-    form.on('submit',function(e){e.preventDefault();page=1;load();});
+    form.on('submit',function(e){e.preventDefault();if(busy)return;appliedDirections=selectedDirections.slice();directionFilter.prop('open',false);page=1;load();});
     search.on('input',function(){clearTimeout(timer);page=1;timer=setTimeout(load,350);});
     status.add(size).add(typeFilter).on('change',function(){page=1;load();});load();
 }
