@@ -18,7 +18,12 @@ try {
     }
     session_write_close();
     if($action==='list') cbm_reconcile_replacements();
-    if($action==='list') $data=cbm_request(['action'=>'list','page'=>(int)($_POST['page']??1),'perPage'=>(int)($_POST['perPage']??20),'search'=>(string)($_POST['search']??''),'status'=>(string)($_POST['status']??''),'typeId'=>(string)($_POST['typeId']??'0'),'directionId'=>(string)($_POST['directionId']??'0')]);
+    if($action==='list') {
+        $legacyDirection=(string)($_POST['directionId']??'0');
+        $directionIds=isset($_POST['directionIds'])?json_decode((string)$_POST['directionIds'],true):(in_array($legacyDirection,['','0'],true)?[]:[$legacyDirection]);
+        if(!is_array($directionIds))throw new InvalidArgumentException('Некорректные направления.');
+        $data=cbm_request(['action'=>'list','page'=>(int)($_POST['page']??1),'perPage'=>(int)($_POST['perPage']??20),'search'=>(string)($_POST['search']??''),'status'=>(string)($_POST['status']??''),'typeId'=>(string)($_POST['typeId']??'0'),'directionIds'=>$directionIds]);
+    }
     elseif($action==='calendar-ticket') $data=cbm_calendar_ticket($_POST['id']??0,$user['id'],(string)($_SERVER['HTTP_USER_AGENT']??''));
     elseif(in_array($action,['editorial-read','editorial-save'],true)) {
         $fields=json_decode((string)($_POST['fields']??'{}'),true);if(!is_array($fields))throw new RuntimeException('Некорректные поля.');
