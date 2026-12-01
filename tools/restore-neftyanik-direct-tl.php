@@ -14,7 +14,8 @@ $p->beginTransaction();try{
     $backup=null;
     if($mode==='--apply' && (int)$row['active']===1){
         umask(0077);$backup='/var/tmp/neftyanik-crm-recovery-'.gmdate('YmdHis').'-'.bin2hex(random_bytes(4)).'.json';
-        $json=json_encode($row,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        $json=json_encode($row,JSON_UNESCAPED_UNICODE);
+        if($json===false)throw new RuntimeException('Cannot encode backup');
         if(file_put_contents($backup,$json,LOCK_EX)!==strlen($json)||file_get_contents($backup)!==$json)throw new RuntimeException('Cannot verify backup');
         $p->exec('UPDATE object SET active=0,synchronized=0 WHERE id=1565 AND active=1 AND check_places=1');
         $p->commit();
