@@ -70,7 +70,7 @@ function cbm_replacement_name($id) {
     if((int)$id<=0)return '';
     require_once dirname(__DIR__).'/config.php';$c=new JConfig;
     $p=new PDO('mysql:host='.$c->host.';dbname='.$c->db.';charset=utf8',$c->user,$c->password,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-    $q=$p->prepare('SELECT name FROM object WHERE id=? AND active=0');$q->execute([(int)$id]);$name=$q->fetchColumn();
-    if($name===false)throw new DomainException('Аналог не найден среди активных объектов СРМ. Обновите список.');
+    $q=$p->prepare('SELECT name FROM object WHERE id=? AND active=0 AND COALESCE(check_places,0)<>1');$q->execute([(int)$id]);$name=$q->fetchColumn();
+    if($name===false)throw new DomainException('Аналог недоступен для замены: объект отключён или подключён напрямую к TravelLine. Обновите список.');
     return (string)$name;
 }
