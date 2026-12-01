@@ -2227,10 +2227,10 @@ function comfort_booking_panel(){
     var bulkBar=$('<div class="cb-bulk-actions" style="margin:15px 0">').appendTo(root);
     var bulkCount=$('<span style="margin-right:15px">').appendTo(bulkBar);
     var bulkApprove=$('<button type="button" class="btn btn-success" style="margin-right:8px">Одобрить</button>').appendTo(bulkBar);
-    var bulkDisable=$('<button type="button" class="btn btn-danger">Отклонить</button>').appendTo(bulkBar);
+    var bulkDisable=$('<button type="button" class="btn btn-danger">Отключить</button>').appendTo(bulkBar);
     var metadataExport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Выгрузить метатеги</button>').appendTo(bulkBar);
     var metadataImport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Загрузить метатеги</button>').appendTo(bulkBar);
-    $('<p class="text-muted" style="margin-top:8px">').text('Выбор действует только на текущей странице. Объекты с аналогами доступны для выгрузки метатегов. Для группового одобрения и отклонения выберите объекты без аналогов. Загрузка метатегов работает без выбора объектов. Для одобрения выберите только ожидающие модерации объекты с завершённым поиском. «Отклонить» отключает выбранные объекты.').appendTo(bulkBar);
+    $('<p class="text-muted" style="margin-top:8px">').text('Выбор действует только на текущей странице. Объекты с аналогами доступны для выгрузки метатегов. Для группового одобрения и отключения выберите объекты без аналогов. Загрузка метатегов работает без выбора объектов. Для одобрения выберите только ожидающие модерации объекты с завершённым поиском. «Отключить» отключает выбранные объекты.').appendTo(bulkBar);
     var rows=[],page=1,pages=1,total=0,csrf='',canModerate=false,busy=false,xhr=null,sequence=0,timer=null,selected={},fetching=false;
     function eligible(row){return canModerate && row.state!=='disabled' && !(row.analogSearch && row.analogSearch.matches.length);}
     function chosen(){return rows.filter(function(row){return selected[row.id] && canModerate;});}
@@ -2345,7 +2345,7 @@ function comfort_booking_panel(){
     function bulkChange(action){
         var picked=chosen();
         if(busy||fetching||!picked.length||picked.some(function(row){return !eligible(row);})||(action==='approve'&&picked.some(function(row){return row.state!=='pending'||!row.analogSearch;})))return;
-        if(!confirm((action==='approve'?'Одобрить':'Отклонить и отключить')+' выбранные объекты ('+picked.length+')?'))return;
+        if(!confirm((action==='approve'?'Одобрить':'Отключить')+' выбранные объекты ('+picked.length+')?'))return;
         clearTimeout(timer);busy=true;render();
         form.find('input,select,button').prop('disabled',true);size.prop('disabled',true);
         var index=0,done=0,errors=[];

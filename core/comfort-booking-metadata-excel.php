@@ -4,9 +4,9 @@ require_once __DIR__.'/lib/excel/SimpleXLSXGen.php';
 
 final class ComfortBookingMetadataExcel
 {
-    const HEADERS = ['ID объекта', 'Название', 'Title', 'Description', 'H1', 'Keywords'];
-    const FIELDS = ['title', 'description', 'h1', 'keywords'];
-    const LIMITS = [500, 2000, 500, 2000];
+    const HEADERS = ['ID объекта', 'Название', 'Title', 'Description', 'H1', 'Keywords', 'Текст верхнего блока (.sagrus1)'];
+    const FIELDS = ['title', 'description', 'h1', 'keywords', 'summary'];
+    const LIMITS = [500, 2000, 500, 2000, 20000];
     const MAX_BYTES = 5242880;
     const MAX_ROWS = 5000;
 
@@ -22,8 +22,8 @@ final class ComfortBookingMetadataExcel
             $data[] = array_map(['Shuchkin\SimpleXLSXGen', 'raw'], $cells);
         }
         $book = \Shuchkin\SimpleXLSXGen::fromArray($data, 'Метатеги');
-        $book->freezePanes('C2')->autoFilter('A1:F'.count($data));
-        foreach ([18, 42, 70, 90, 65, 65] as $i => $width) {
+        $book->freezePanes('C2')->autoFilter('A1:G'.count($data));
+        foreach ([18, 42, 70, 90, 65, 65, 100] as $i => $width) {
             $book->setColWidth($i + 1, $width);
         }
         return (string)$book;
@@ -37,8 +37,8 @@ final class ComfortBookingMetadataExcel
             throw new InvalidArgumentException('Нужен файл .xlsx с одним листом в формате выгрузки.');
         }
         list($columns, $height) = $book->dimension();
-        if ($columns !== 6 || $height > self::MAX_ROWS + 1) {
-            throw new InvalidArgumentException('В файле должно быть 6 колонок и не более 5000 объектов.');
+        if (!in_array($columns, [6, 7], true) || $height > self::MAX_ROWS + 1) {
+            throw new InvalidArgumentException('В файле должно быть 7 колонок (или 6 в старом формате) и не более 5000 объектов.');
         }
         $result = [];
         $seen = [];
@@ -47,7 +47,7 @@ final class ComfortBookingMetadataExcel
                 return trim(str_replace(["\r\n", "\r"], "\n", (string)$value));
             }, $cells);
             if ($index === 0) {
-                if ($cells !== self::HEADERS) {
+                if ($cells !== array_slice(self::HEADERS, 0, $columns)) {
                     throw new InvalidArgumentException('Заголовки колонок должны совпадать с выгрузкой: '.implode(', ', self::HEADERS).'.');
                 }
                 continue;
@@ -56,12 +56,12 @@ final class ComfortBookingMetadataExcel
                 continue;
             }
             $line = $index + 1;
-            if (count($cells) !== 6 || !preg_match('/^[1-9][0-9]{0,9}$/D', $cells[0]) ||
+            if (count($cells) !== $columns || !preg_match('/^[1-9][0-9]{0,9}$/D', $cells[0]) ||
                 (float)$cells[0] > 4294967295 || isset($seen[$cells[0]])) {
                 throw new InvalidArgumentException('Строка '.$line.': некорректный или повторный ID объекта.');
             }
             $fields = [];
-            foreach (self::FIELDS as $i => $key) {
+            foreach (array_slice(self::FIELDS, 0, $columns - 2) as $i => $key) {
                 $value = $cells[$i + 2];
                 if (!mb_check_encoding($value, 'UTF-8') || mb_strlen($value, 'UTF-8') > self::LIMITS[$i] ||
                     preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f]/', $value)) {
@@ -134,8 +134,8 @@ final class ComfortBookingMetadataExcel
                 }
                 foreach ($row->childNodes as $cell) {
                     if ($cell instanceof DOMElement && $cell->localName === 'c' &&
-                        !preg_match('/^[A-F][1-9][0-9]{0,3}$/D', $cell->getAttribute('r'))) {
-                        throw new InvalidArgumentException('Используйте шесть колонок из выгрузки.');
+                        !preg_match('/^[A-G][1-9][0-9]{0,3}$/D', $cell->getAttribute('r'))) {
+                        throw new InvalidArgumentException('Используйте колонки из выгрузки (A–G).');
                     }
                 }
             }

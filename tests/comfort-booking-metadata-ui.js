@@ -11,7 +11,7 @@ function upload() {
     Object.defineProperty(fileInput()[0],'files',{value:[new w.File(['xlsx'],'metatags.xlsx')],configurable:true});
     fileInput().trigger('change');
 }
-function row(id,line){return {id,line,fields:{title:'Title',description:'Description',h1:'H1',keywords:''}};}
+function row(id,line){return {id,line,fields:{title:'Title',description:'Description',h1:'H1',keywords:'',summary:'Верхний блок\nСтрока'}};}
 upload();
 assert(requests[0].options.data instanceof w.FormData);
 assert.strictEqual(requests[0].options.data.get('action'),'metadata-upload');
@@ -24,6 +24,7 @@ upload();
 requests.shift().d.resolve({success:true,csrf:'token2',data:{rows:[row(101,2),row(102,3),row(103,4)]}});
 assert.strictEqual(requests.length,1,'one mutation at a time');
 assert.strictEqual(requests[0].options.data.id,101);
+assert.strictEqual(JSON.parse(requests[0].options.data.fields).summary,'Верхний блок\nСтрока');
 assert.strictEqual(requests[0].options.data.csrf,'token2');
 assert($('button').prop('disabled'));
 requests.shift().d.resolve({success:true,csrf:'token2',data:{changed:true}});

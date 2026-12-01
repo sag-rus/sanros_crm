@@ -5,7 +5,7 @@ function rejects($work, $message) {
     try { $work(); } catch (InvalidArgumentException $e) { return; }
     throw new RuntimeException($message);
 }
-$fields = ['title'=>'=1+2 «Ёж» <текст>', 'description'=>"Описание & \"кавычки\"\nСтрока", 'h1'=>'Заголовок', 'keywords'=>'отель, Казань'];
+$fields = ['title'=>'=1+2 «Ёж» <текст>', 'description'=>"Описание & \"кавычки\"\nСтрока", 'h1'=>'Заголовок', 'keywords'=>'отель, Казань', 'summary'=>"Верхний блок\nВторая строка <текст> & =1+2"];
 $rows = [['id'=>110000527, 'name'=>'Отель <Маяк>', 'fields'=>$fields]];
 $file = tempnam(sys_get_temp_dir(), 'cb-meta-');
 try {
@@ -15,6 +15,18 @@ try {
     $zip = new ZipArchive(); $zip->open($file);
     check(strpos($zip->getFromName('xl/worksheets/sheet1.xml'), '<f>') === false, 'export never creates formulas');
     $zip->close();
+    $legacy = [array_slice(ComfortBookingMetadataExcel::HEADERS,0,6), ['110000527','Отель <Маяк>',$fields['title'],$fields['description'],$fields['h1'],$fields['keywords']]];
+    $legacy[1]=array_map(['Shuchkin\SimpleXLSXGen','raw'],$legacy[1]);
+    file_put_contents($file,(string)Shuchkin\SimpleXLSXGen::fromArray($legacy));
+    $legacyFields=$fields;unset($legacyFields['summary']);
+    check(ComfortBookingMetadataExcel::read($file)[0]['fields']===$legacyFields,'legacy six columns omit summary rather than clear it');
+    $rows[0]['fields']['summary']=str_repeat('Я',20000);
+    file_put_contents($file,ComfortBookingMetadataExcel::export($rows));
+    check(ComfortBookingMetadataExcel::read($file)[0]['fields']['summary']===$rows[0]['fields']['summary'],'maximum summary length preserved');
+    $rows[0]['fields']['summary'].='Я';
+    file_put_contents($file,ComfortBookingMetadataExcel::export($rows));
+    rejects(function()use($file){ComfortBookingMetadataExcel::read($file);},'oversized summary rejected');
+    $rows[0]['fields']=$fields;
     file_put_contents($file, ComfortBookingMetadataExcel::export(array_merge($rows,$rows)));
     rejects(function() use($file){ComfortBookingMetadataExcel::read($file);}, 'duplicate IDs rejected before mutation');
     $rows[0]['fields']['title'] = str_repeat('я',501);

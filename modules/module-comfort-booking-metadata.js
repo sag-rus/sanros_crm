@@ -71,7 +71,7 @@
     w.cbMetadataImport = function (csrf) {
         var ui = dialog('Загрузить метатеги');
         if (!ui) return;
-        $('<p>').text('Выберите .xlsx в формате выгрузки. Объекты определяются по ID сайта. Обновятся Title, Description, H1 и Keywords. Пустые SEO-поля возвращают автоматические значения сайта.').prependTo(ui.body);
+        $('<p>').text('Выберите .xlsx в формате выгрузки. Объекты определяются по ID сайта. Обновятся Title, Description, H1, Keywords и «Текст верхнего блока (.sagrus1)». Пустые SEO-поля возвращают автоматические значения сайта. Пустая ячейка верхнего блока скрывает его. Текст вводится без HTML; переносы строк сохраняются. Старый файл без колонки верхнего блока не меняет этот текст.').prependTo(ui.body);
         $('<p class="text-muted">').text('Один лист, до 5000 объектов и 5 МБ. Обработка начнётся после выбора файла. Дождитесь результата в этом окне.').prependTo(ui.body);
         var input = $('<input type="file" id="cb-metadata-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="form-control">').prependTo(ui.body);
         $('<label for="cb-metadata-file">Файл Excel</label>').prependTo(ui.body);
