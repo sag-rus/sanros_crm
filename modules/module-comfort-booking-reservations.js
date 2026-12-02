@@ -57,11 +57,17 @@
         }
         function load() { api('detail', {}, function (d) { state = d; render(); }); }
         function line(target, label, value) { target.append(el('p', label + ': ' + (value === null || value === undefined || value === '' ? '—' : value))); }
-        function cancellationTerms(target, values) {
+        function cancellationTerms(target, values, estimate) {
             var terms = $.grep(values || [], function (t) { return typeof t === 'string' && $.trim(t) !== ''; });
             target.append(el('p', '', 'cb-cancellation-terms')
                 .append(el('strong', 'Условия отмены: ', 'text-danger').css('color', '#a94442'))
                 .append(el('span', terms.length ? terms.join(' ') : 'Условия отмены не переданы.')));
+            var calculation = estimate && estimate.lines && estimate.lines.length ? estimate.lines.join(' ') :
+                'Расчёт пока недоступен. Проверьте данные перед отправкой или обновите состояние брони. Это не означает отмену без штрафа.';
+            target.append(el('p', '', 'cb-cancellation-estimate')
+                .append(el('strong', 'Расчёт штрафа за отмену: '))
+                .append(el('span', calculation)));
+
         }
         function personName(p) { return [p.lastName, p.firstName, p.middleName].filter(Boolean).join(' '); }
         function summary(target, s, hideHotel) {
@@ -123,7 +129,7 @@
                 adults:stay.adults,children:stay.children,total:stay.total.amountAfterTaxes,prepayment:b.paymentInfo.prepayment.value,
                 payment:b.paymentMethodComment,customer:b.customer,guests:stay.guests,comment:b.guestComment},true);
             if (b.paymentInfo.cancellation) line(content, 'Штраф при отмене', b.paymentInfo.cancellation.penaltyAmount + ' ' + b.paymentInfo.cancellation.currency);
-            cancellationTerms(content, state.rules);
+            cancellationTerms(content, state.rules, state.cancellationEstimate);
             if(state.isDraft)content.append(el('p','Условия тарифа на момент расчёта; будут проверены перед бронированием.','text-muted'));
             if(caps.canEdit && state.isDraft && state.canChange){
                 content.append(button('Изменить заявку','btn-primary',function(){editor(true);}).css('margin-right','8px'));
@@ -266,7 +272,7 @@
                 if(s.after){content.append(boldLine(local?'Будет сохранено в заявке':'Будет передано в Comfort Booking'));summary(content,s.after);}
                 if(s.penaltyAmount!==undefined){line(content,'Бронь',s.number);line(content,'Штраф к передаче',s.penaltyAmount+' '+s.currency);if(operation!=='waive')line(content,'Штраф по сохранённому правилу',s.standardPenalty+' '+s.currency);line(content,'Причина',s.reason);}
                 if(s.documents){content.append(boldLine('Документы — только для сайта и CRM'));documentSummary(content,s.documents);}
-                cancellationTerms(content,s.rules);if(operation==='draft-close')line(content,'Причина',s.reason);content.append(el('p',local?'Изменения сохраняются только в заявке. В отель ничего не отправляется.': 'Расчёт действует 2 минуты. После отправки нужно дождаться подтверждения TravelLine.','text-muted'));
+                cancellationTerms(content,s.rules,s.cancellationEstimate);if(operation==='draft-close')line(content,'Причина',s.reason);content.append(el('p',local?'Изменения сохраняются только в заявке. В отель ничего не отправляется.': 'Расчёт действует 2 минуты. После отправки нужно дождаться подтверждения TravelLine.','text-muted'));
                 var confirmText=local?(operation==='draft-close'?'Закрыть заявку без создания брони?':'Сохранить изменения предварительной заявки?'):s.after?'Передать '+(operation==='create'?'новую бронь':'изменение брони')+' на '+s.after.total+' RUB?':'Отменить бронь '+s.number+' со штрафом '+s.penaltyAmount+' '+s.currency+'?';
                 var submit=button(local?'Подтвердить и сохранить':'Подтвердить и отправить',operation==='cancel'||operation==='waive'?'btn-danger':'btn-success',function(){if(!w.confirm(confirmText))return;commit();});
                 function commit(){api('commit',{token:d.token},function(result){state=result;render();},function(){submit.text('Повторить тот же запрос');});}

@@ -8,4 +8,5 @@ $q=$p->prepare('SELECT id_obj FROM reckoning WHERE id=?');$q->execute([$id]);$ho
 $start=microtime(true);$d=cbr_request(['action'=>'detail','requestId'=>$id,'requestHotelId'=>$hotel,'actor'=>1,'actorRights'=>6]);
 echo json_encode(['requestId'=>$id,'isDraft'=>!empty($d['isDraft']),'managerWorkflow'=>!empty($d['managerWorkflow']),
  'status'=>$d['booking']['status']??null,'delivery'=>$d['delivery']??null,'documentsReady'=>cbr_documents_ready($d),
+ 'cancellationEstimateLines'=>count($d['cancellationEstimate']['lines']??[]),
  'elapsedMs'=>round((microtime(true)-$start)*1000)],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT).PHP_EOL;

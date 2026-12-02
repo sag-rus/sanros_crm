@@ -3,7 +3,7 @@ const fs=require('fs'),assert=require('assert'),{JSDOM}=require('jsdom');
 const root=require('path').resolve(__dirname,'..');
 const dom=new JSDOM('<div id="info_turist"></div>',{url:'https://crm.example/CRM/',runScripts:'outside-only'});
 const w=dom.window;w.eval(fs.readFileSync(root+'/js/jquery-1.9.1.js','utf8'));const $=w.jQuery;
-let prepareRules=[],draftMode=false,newWorkflow=false,prepareFailure=null,calls=[],failCommit=true,confirmed=false,canWaive=false,cancelled=false,checks=0;
+let prepareEstimate=null,prepareRules=[],draftMode=false,newWorkflow=false,prepareFailure=null,calls=[],failCommit=true,confirmed=false,canWaive=false,cancelled=false,checks=0;
 let paymentSummary={state:'partial',received:'600.00',refunded:'0.00',pending:'100.00',remaining:'1400.00',overpaid:'0.00'};
 const person={firstName:'Test',lastName:'Guest',phone:'+70000000000'};
 const offer={roomId:10,rateId:20,room:'Room',rate:'Rate',total:'2000.00',rules:['First night penalty']};
@@ -21,7 +21,7 @@ $.ajax=function(options){calls.push(options.data);const d=$.Deferred();setTimeou
  if(a==='detail')d.resolve(response(draftMode?{isDraft:true,booking:Object.assign({},booking,{number:'',status:'draft'}),selection:{roomId:10,rateId:20,room:'Room',rate:'Rate',adults:1,childrenAges:[]},hotel:{name:'Fixture'},delivery:'not_sent',canChange:true,revision:'draft-v',rules:[],history:[]}:confirmed?{managerWorkflow:newWorkflow,booking,selection:{room:'Room',rate:'Rate',adults:1},hotel:{name:'<img src=x onerror=alert(1)>',url:'https://санатории-россии.рф/fixture'},delivery:'confirmed',canChange:true,revision:'v',rules:[],history:historyEvents}:{booking:null,revision:'empty'}));
  if(a==='calendar-ticket')d.resolve({success:true,data:{entryUrl:'https://xn----7sba6aaba8akdsdekah.xn--p1ai/api/comfort_booking_calendar',object:101,ticket:'fixture-ticket'}});
  if(a==='offers')d.resolve(response({offers:[offer]}));
- if(a==='prepare'){if(prepareFailure)d.reject(prepareFailure);else d.resolve(response({token:'same-token',summary:{after:summary,rules:prepareRules}}));}
+ if(a==='prepare'){if(prepareFailure)d.reject(prepareFailure);else d.resolve(response({token:'same-token',summary:{after:summary,rules:prepareRules,cancellationEstimate:prepareEstimate}}));}
  if(a==='commit'){if(failCommit){failCommit=false;d.reject({});}else d.resolve(response({booking,selection:{room:'Room',rate:'Rate'},hotel:{name:'Fixture'},delivery:'waiting',canChange:false,rules:[],history:[]}));}
 },0);return d.promise();};
 w.eval(fs.readFileSync(root+'/modules/module-object.js','utf8'));
@@ -141,6 +141,14 @@ function ok(v,m){assert(v,m);checks++;}
    ok(terms.find('span').children().length===0,'terms rendered as safe text');
  }
  prepareRules=[];
+ for(const amount of ['0.00','900.00',null]){
+   prepareEstimate=amount===null?null:{lines:['При отмене сейчас — '+amount+' RUB.','С 09.11.2026 14:00:00 — 900.00 RUB.']};
+   click('Открыть / обновить');await wait();click('Сформировать бронирование в Comfort Booking');await wait();
+   const calculation=$('.cb-cancellation-terms').next('.cb-cancellation-estimate');
+   ok(calculation.length===1&&calculation.find('strong').text()==='Расчёт штрафа за отмену: ','calculation is directly below cancellation terms');
+   ok(calculation.text().includes(amount===null?'Расчёт пока недоступен':amount+' RUB'),'zero, nonzero and unavailable calculation displayed explicitly');
+ }
+ prepareEstimate=null;
  var createCall=calls.filter(x=>x.action==='prepare').slice(-1)[0];
  ok(createCall.operation==='create'&&createCall.revision==='draft-v'&&createCall.input==='{}','creation bound to saved inquiry revision');
  click('Открыть / обновить');await wait();click('Закрыть предварительную заявку');$('input[type=text]').val('Client declined');click('Проверить');await wait();
