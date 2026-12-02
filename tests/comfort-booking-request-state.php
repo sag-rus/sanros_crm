@@ -101,4 +101,17 @@ $connect->status=3;$id_rights=4;ob_start();show_menu_bid($connect);$out=ob_get_c
 check(strpos($out,'request_pay_schet(')!==false&&strpos($out,'onclick="pay_schet(')===false,'manager retains ordinary payment request permissions');
 $id_rights=6;
 $_POST=['id'=>'100','type'=>'cancel'];$out=update_mass_reckoning($connect);check(strpos($out,'обычная аннуляция недоступна')!==false,'mass cancellation cannot bypass CB cancellation');
+
+
+$draft=['isDraft'=>true,'delivery'=>'not_sent','booking'=>['status'=>'draft','number'=>'']];
+check(cbr_documents_ready($draft),'draft allows invoice and contracts without TL or payment');
+$draft['booking']['status']='draft_closed';check(!cbr_documents_ready($draft),'closed draft blocks documents');
+$draft['booking']['status']='new';check(!cbr_documents_ready($draft),'sent booking needs confirmation even with stale draft flag');
+
+$p->exec('DELETE FROM position_reck WHERE id=21');$p->exec('UPDATE reckoning SET active=0,status=1');
+$draft=$d;$draft['isDraft']=true;$draft['delivery']='not_sent';$draft['booking']['status']='draft';$draft['booking']['number']='';$draft['booking']['roomStays'][0]['total']['amountAfterTaxes']='7000.00';
+cbr_sync_request($p,100,$draft);
+check($p->query('SELECT sum FROM reckoning WHERE id=100')->fetchColumn()==='7000.00','draft price updates CRM invoice source');
+$draft['booking']['status']='draft_closed';check(cbr_sync_request($p,100,$draft)['status']===6,'closing inquiry closes only CRM request');
+check(!cbr_sync_request($p,100,$draft)['changed'],'repeated local closure idempotent');
 echo "$n request synchronization checks passed\n";

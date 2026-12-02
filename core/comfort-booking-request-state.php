@@ -15,6 +15,7 @@ function cbr_is_request($connect, $id) {
 }
 function cbr_documents_ready(array $data) {
     $b=$data['booking']??[];$c=$data['confirmation']??[];
+    if(!empty($data['isDraft']) && ($b['status']??'')==='draft' && ($data['delivery']??'')==='not_sent' && empty($b['number']))return true;
     return in_array($b['status']??'',['new','modified'],true)
         && ($data['delivery']??'')==='confirmed' && !empty($c['externalNumber']) && empty($c['error'])
         && !empty($b['echoToken']) && hash_equals((string)$b['echoToken'],(string)($c['echoToken']??''))
@@ -31,8 +32,9 @@ function cbr_unlock(PDO $p,$id) {
 /** The caller holds the request lock from BEFORE fetching the authenticated website response. */
 function cbr_sync_request(PDO $p,$id,array $data) {
     $b=$data['booking']??null;if(!$b)return null;
+    if(!empty($data['isDraft']) && ($b['status']??'')==='draft_closed')return cbr_sync_draft_closed($p,$id,$b);
     if(($b['status']??'')==='cancelled')return cbr_sync_cancelled($p,$id,$data);
-    if(!in_array($b['status']??'',['new','modified'],true))throw new RuntimeException('Неизвестный статус брони.');
+    if(!in_array($b['status']??'',['new','modified'],true) && !(($b['status']??'')==='draft' && !empty($data['isDraft'])))throw new RuntimeException('Неизвестный статус брони.');
     $q=$p->prepare('SELECT * FROM reckoning WHERE id=?');$q->execute([$id]);$r=$q->fetch(PDO::FETCH_ASSOC);
     if(!$r||(string)$r['id_obj']!==(string)($b['hotelId']??''))throw new RuntimeException('Объект заявки не совпадает с бронью.');
     if((int)$r['active']===3)throw new RuntimeException('Заявка удалена. Требуется проверка.');
@@ -78,8 +80,8 @@ function cbr_sync_request(PDO $p,$id,array $data) {
     foreach($pt as $k=>$v)if($k==='reward' ? (float)$position[$k] !== (float)$v : (string)$position[$k] !== (string)$v)$changed=true;
     if(!$changed)return ['status'=>(int)$r['status'],'changed'=>false];
     // Durable before-image first: legacy CRM tables are MyISAM (no transactional rollback).
-    $actor=0;foreach($data['history']??[] as $h)if(in_array($h['action']??'',['create','modify'],true)){$actor=(int)($h['actor_id']??0);break;}
-    $note='Синхронизация брони Comfort Booking №'.$b['number'].'. До изменения: '.json_encode(['request'=>array_intersect_key($r,$target),'position'=>$position],JSON_UNESCAPED_UNICODE);
+    $actor=0;foreach($data['history']??[] as $h)if(in_array($h['action']??'',['create','modify','draft-save'],true)){$actor=(int)($h['actor_id']??0);break;}
+    $note=(!empty($data['isDraft'])?'Синхронизация предварительной заявки Comfort Booking':'Синхронизация брони Comfort Booking №'.$b['number']).'. До изменения: '.json_encode(['request'=>array_intersect_key($r,$target),'position'=>$position],JSON_UNESCAPED_UNICODE);
     $now=new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow'));
     $q=$p->prepare('INSERT INTO history_schet (date,time,id_schet,id_user,new_status,new_status_san,note) VALUES (?,?,?,?,?,?,?)');$q->execute([$now->format('Y-m-d'),$now->format('H:i:s'),$id,$actor,$r['status'],$r['status_san'],$note]);
     $q=$p->prepare('UPDATE position_reck SET id_room=?,ratePlan=?,sum=?,number=?,type=?,days=?,date_z=?,add_one_day=?,reward=? WHERE id=? AND schet=?');$q->execute(array_merge(array_values($pt),[$position['id'],$id]));
@@ -97,18 +99,32 @@ function cbr_document_data($connect,$id) {
     // Keep the lock through document rendering, preventing a concurrent CRM modification.
     register_shutdown_function(function()use($p,$id){cbr_unlock($p,$id);});
     $data=cbr_request(['action'=>'detail','requestId'=>(int)$id,'actor'=>(int)$session_login,'actorRights'=>(int)$id_rights]);
+    if(!empty($data['isDraft']) && ($data['booking']['status']??'')==='draft_closed')throw new RuntimeException('Предварительная заявка закрыта.');
     if(!cbr_documents_ready($data))throw new RuntimeException('Документы доступны после подтверждения текущего создания или изменения брони TravelLine.');
     cbr_sync_request($p,$id,$data);
     $data['crmPaymentSummary']=cb_payment_summary($p,$id,$data['booking']['roomStays'][0]['total']['amountAfterTaxes']);
     $checked[(int)$id]=$data;
     return $data;
 }
-function cbr_document_guard($connect,$id,&$data=null) {
-    try{$data=cbr_document_data($connect,$id);return true;}
+function cbr_document_guard($connect,$id,&$data=null,$voucher=false) {
+    try{$data=cbr_document_data($connect,$id);if($voucher && !empty($data['isDraft']))throw new RuntimeException('Ваучер доступен после создания брони и подтверждения TravelLine.');return true;}
     catch(Throwable $e){http_response_code(409);echo '<p class="text-danger">'.htmlspecialchars($e instanceof PDOException?'Не удалось синхронизировать заявку. Повторите позже.':$e->getMessage(),ENT_QUOTES,'UTF-8').'</p>';return false;}
 }
 function cbr_ordinary_action_allowed($connect,$id) {
     try{if(!cbr_is_request($connect,$id))return true;$message='Отмена доступна только в блоке «Бронь Comfort Booking». Обычное удаление запрещено.';}
     catch(Throwable $e){$message='Не удалось проверить канал объекта. Действие не выполнено.';}
     http_response_code(409);echo htmlspecialchars($message,ENT_QUOTES,'UTF-8');return false;
+}
+
+/** Closing an inquiry does not send anything to the channel or refund money. */
+function cbr_sync_draft_closed(PDO $p,$id,array $b) {
+    $q=$p->prepare('SELECT id_obj,status,status_san,active FROM reckoning WHERE id=?');$q->execute([$id]);$r=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$r||(string)$r['id_obj']!==(string)$b['hotelId']||!empty($b['number']))throw new RuntimeException('Не удалось проверить предварительную заявку.');
+    if((int)$r['status']===6)return ['status'=>6,'changed'=>false];
+    if((int)$r['active']===3)return null;
+    $now=new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow'));
+    $q=$p->prepare('INSERT INTO history_schet (date,time,id_schet,id_user,new_status,new_status_san,note) VALUES (?,?,?,0,6,?,?)');
+    $q->execute([$now->format('Y-m-d'),$now->format('H:i:s'),$id,$r['status_san'],'Предварительная заявка Comfort Booking закрыта. Бронь в отеле не создавалась. Возврат денег выполняется отдельно.']);
+    $q=$p->prepare('UPDATE reckoning SET status=6 WHERE id=? AND status=?');$q->execute([$id,$r['status']]);
+    return ['status'=>6,'changed'=>true];
 }

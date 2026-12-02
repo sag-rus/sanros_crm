@@ -16,7 +16,7 @@ docCheck(strpos($html,'FORBIDDEN-CUSTOMER-CERT')===false,'no certificate for cus
 $payer=cb_doc_payer($data,['type'=>1,'passport'=>'STALE','name'=>'OLD']);docCheck($payer['passport']==='0000 000000'&&$payer['name']==='Тестовый Имя Заказчик','website customer overrides stale payer in memory');
 $legal=['type'=>2,'name'=>'Company'];docCheck(cb_doc_payer($data,$legal)===$legal,'legal payer retained');
 foreach(['contract.php','old_contract.php'] as $file){$code=file_get_contents(__DIR__.'/../core/document/'.$file);docCheck(strpos($code,'cb_doc_guest_rows($cbDocument)')!==false&&strpos($code,'cb_doc_customer($cbDocument)')!==false,'both contracts use local data');}
-foreach(['core/document/obmen.php','core/status.php'] as $file)docCheck(strpos(file_get_contents(__DIR__.'/../'.$file),'cbr_document_guard($connect,$id,$cbDocument)')!==false,'voucher guarded on dialog and download');
+foreach(['core/document/obmen.php','core/status.php'] as $file)docCheck(strpos(file_get_contents(__DIR__.'/../'.$file),'cbr_document_guard($connect,$id,$cbDocument,true)')!==false,'voucher guarded on dialog and download');
 if (($argv[1]??'')==='--pdf') {
     require __DIR__.'/../core/lib/html2PDF/html2pdf.class.php';
     $pdf=new HTML2PDF('P','A4','en',array(0,0,0,0),'UTF-8');$pdf->setDefaultFont('dejavusans');$pdf->WriteHTML($html);$bytes=$pdf->Output('fixture.pdf','S');

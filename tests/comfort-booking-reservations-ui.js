@@ -3,7 +3,7 @@ const fs=require('fs'),assert=require('assert'),{JSDOM}=require('jsdom');
 const root=require('path').resolve(__dirname,'..');
 const dom=new JSDOM('<div id="info_turist"></div>',{url:'https://crm.example/CRM/',runScripts:'outside-only'});
 const w=dom.window;w.eval(fs.readFileSync(root+'/js/jquery-1.9.1.js','utf8'));const $=w.jQuery;
-let prepareFailure=null,calls=[],failCommit=true,confirmed=false,canWaive=false,cancelled=false,checks=0;
+let draftMode=false,newWorkflow=false,prepareFailure=null,calls=[],failCommit=true,confirmed=false,canWaive=false,cancelled=false,checks=0;
 let paymentSummary={state:'partial',received:'600.00',refunded:'0.00',pending:'100.00',remaining:'1400.00',overpaid:'0.00'};
 const person={firstName:'Test',lastName:'Guest',phone:'+70000000000'};
 const offer={roomId:10,rateId:20,room:'Room',rate:'Rate',total:'2000.00',rules:['First night penalty']};
@@ -18,7 +18,7 @@ const historyEvents=[
 function response(data){return {success:true,data,paymentSummary,crmStatus:cancelled?{status:6,changed:true}:null,csrf:'x'.repeat(64),calendarCsrf:'c'.repeat(64),canEdit:true,canWaive,defaults:{hotelId:101,arrivalDate:summary.arrival,departureDate:summary.departure,customer:person}};}
 $.ajax=function(options){calls.push(options.data);const d=$.Deferred();setTimeout(()=>{
  const a=options.data.action;
- if(a==='detail')d.resolve(response(confirmed?{booking,selection:{room:'Room',rate:'Rate',adults:1},hotel:{name:'<img src=x onerror=alert(1)>',url:'https://санатории-россии.рф/fixture'},delivery:'confirmed',canChange:true,revision:'v',rules:[],history:historyEvents}:{booking:null,revision:'empty'}));
+ if(a==='detail')d.resolve(response(draftMode?{isDraft:true,booking:Object.assign({},booking,{number:'',status:'draft'}),selection:{roomId:10,rateId:20,room:'Room',rate:'Rate',adults:1,childrenAges:[]},hotel:{name:'Fixture'},delivery:'not_sent',canChange:true,revision:'draft-v',rules:[],history:[]}:confirmed?{managerWorkflow:newWorkflow,booking,selection:{room:'Room',rate:'Rate',adults:1},hotel:{name:'<img src=x onerror=alert(1)>',url:'https://санатории-россии.рф/fixture'},delivery:'confirmed',canChange:true,revision:'v',rules:[],history:historyEvents}:{booking:null,revision:'empty'}));
  if(a==='calendar-ticket')d.resolve({success:true,data:{entryUrl:'https://xn----7sba6aaba8akdsdekah.xn--p1ai/api/comfort_booking_calendar',object:101,ticket:'fixture-ticket'}});
  if(a==='offers')d.resolve(response({offers:[offer]}));
  if(a==='prepare'){if(prepareFailure)d.reject(prepareFailure);else d.resolve(response({token:'same-token',summary:{after:summary,rules:[]}}));}
@@ -118,5 +118,26 @@ function ok(v,m){assert(v,m);checks++;}
  let reloaded=null;w.view_schet=id=>{reloaded=id;};
  click('Открыть / обновить');await wait();
  ok(reloaded===100,'synchronized booking reloads request fields and document menus');
+ cancelled=false;delete w.view_schet;draftMode=true;newWorkflow=true;
+ for(const state of ['unpaid','partial','paid']){
+   paymentSummary={state,received:'0.00',refunded:'0.00',pending:'0.00',remaining:'2000.00',overpaid:'0.00'};
+   click('Открыть / обновить');await wait();
+   ok($('#info_turist').text().includes('Бронь в Comfort Booking ещё не создана'),'clear inquiry status');
+   ok($('button').filter(function(){return $(this).text()==='Сформировать бронирование в Comfort Booking';}).prop('disabled')===false,'create allowed for '+state);
+   ok(!$('button').filter(function(){return $(this).text()==='Отменить без штрафа';}).length,'no waiver on inquiry');
+ }
+ click('Изменить заявку');
+ ok($('[data-cb-guest=adult-0] input').eq(0).val()==='Guest','draft editor restores guests');
+ $('[data-cb-guest=adult-0] input').eq(1).val('Edited');
+ click('Проверить изменения заявки');await wait();
+ ok(calls.filter(x=>x.action==='prepare').slice(-1)[0].operation==='draft-save','draft editor saves locally');
+ ok($('button').filter(function(){return $(this).text()==='Подтвердить и сохранить';}).length===1,'local confirmation distinct from channel send');
+ click('Открыть / обновить');await wait();click('Сформировать бронирование в Comfort Booking');await wait();
+ var createCall=calls.filter(x=>x.action==='prepare').slice(-1)[0];
+ ok(createCall.operation==='create'&&createCall.revision==='draft-v'&&createCall.input==='{}','creation bound to saved inquiry revision');
+ click('Открыть / обновить');await wait();click('Закрыть предварительную заявку');$('input[type=text]').val('Client declined');click('Проверить');await wait();
+ ok(calls.filter(x=>x.action==='prepare').slice(-1)[0].operation==='draft-close','closing inquiry uses local operation');
+ draftMode=false;newWorkflow=true;click('Открыть / обновить');await wait();
+ ok(!$('button').filter(function(){return $(this).text()==='Отменить без штрафа';}).length,'new actual booking hides waiver even with stale admin capability');
  dom.window.close();console.log(checks+' UI checks passed');
 })().catch(e=>{dom.window.close();console.error(e);process.exitCode=1;});

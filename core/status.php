@@ -349,7 +349,7 @@ function save_contract($connect){
 function show_obmen($connect){
 	$id = (int)$_POST["id"];
     require_once __DIR__.'/comfort-booking-request-state.php';
-    if(!cbr_document_guard($connect,$id,$cbDocument))return;
+    if(!cbr_document_guard($connect,$id,$cbDocument,true))return;
 	$turist_mode = isset($_GET['turist_mode'])?(int)$_GET['turist_mode']:0;
 	$html_services_1 = "";
 	$html_services_2 = "";

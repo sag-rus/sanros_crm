@@ -13,7 +13,7 @@
         if (action === 'travelline-error') {
             return 'TravelLine сообщил об ошибке при обработке ' + (event || 'данных брони');
         }
-        return {create:'Создание', modify:'Изменение', cancel:'Отмена', waive:'Отмена без штрафа'}[action] || action;
+        return {'draft-created':'Предварительная заявка с сайта','draft-save':'Изменение предварительной заявки','draft-close':'Закрытие предварительной заявки',create:'Создание', modify:'Изменение', cancel:'Отмена', waive:'Отмена без штрафа'}[action] || action;
     }
     function button(text, cls, fn) { return el('button', text, 'btn ' + cls).attr('type', 'button').on('click', fn); }
     function date(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : ''; }
@@ -67,7 +67,7 @@
             line(target, 'Гости', s.adults + ' взрослых, ' + s.children + ' детей');
             line(target, 'Стоимость', s.total + ' RUB');
             if (hideHotel) paymentSummary();
-            else line(target, 'Предоплата, переданная в TravelLine', s.prepayment + ' RUB');
+            else if(!state.isDraft) line(target, 'Предоплата для TravelLine', s.prepayment + ' RUB');
             line(target, 'Заказчик', personName(s.customer || {}));
             $.each(s.guests || [], function (_, g) { line(target, 'Гость', personName(g) + (g.isChild ? ' (' + g.age + ' лет)' : '')); });
             if (s.comment) line(target, 'Комментарий', s.comment);
@@ -75,7 +75,7 @@
         function paymentSummary() {
             var p=caps.paymentSummary;
             if (!p) { line(content,'Оплата клиентом','Не удалось получить актуальные платежи CRM. Обновите данные.'); return; }
-            var titles={unpaid:'Не оплачено',partial:'Оплачено частично',paid:'Оплачено полностью',overpaid:'Переплата',cancelled:'Бронь отменена'};
+            var titles={unpaid:'Не оплачено',partial:'Оплачено частично',paid:'Оплачено полностью',overpaid:'Переплата',cancelled:state.isDraft?'Предварительная заявка закрыта':'Бронь отменена'};
             line(content,'Оплата клиентом',titles[p.state]||'Проверьте платежи');
             line(content,'Получено от клиента',p.received+' RUB');
             if(+p.refunded) line(content,'Возвращено клиенту',p.refunded+' RUB');
@@ -87,17 +87,19 @@
         }
         function render() {
             content.empty(); if (poll) clearTimeout(poll);
-            content.append(el('p', 'Отмена брони здесь также аннулирует заявку в СРМ. Денежный возврат выполняется отдельно.', 'text-muted'));
+            content.append(el('p', 'Отмена реальной брони аннулирует заявку в СРМ. Денежный возврат выполняется отдельно.', 'text-muted'));
             if (!state.booking) {
-                content.append(el('p', 'По этой заявке нет связанной брони Comfort Booking. Новые брони создаются при отправке формы сайта. Старая заявка сама по себе не является бронью.'));
+                content.append(el('p', 'По этой заявке нет связанной брони или предварительной заявки Comfort Booking.'));
 
                 return;
             }
             var b = state.booking, stay = b.roomStays[0], h = state.hotel || {};
-            line(content, 'Номер на сайте', b.number); line(content, 'Номер TravelLine', state.externalNumber);
+            if(state.isDraft)content.append(boldLine(b.status==='draft_closed'?'Предварительная заявка закрыта. Бронь в отеле не создавалась.':'Бронь в Comfort Booking ещё не создана. Места не зарезервированы.'));
+            if(!state.isDraft){line(content, 'Номер на сайте', b.number); line(content, 'Номер TravelLine', state.externalNumber);
             line(content, 'Статус брони', {new:'Создана', modified:'Изменена', cancelled:'Отменена'}[b.status] || b.status);
             line(content, 'Доставка в TravelLine', {waiting:'Ожидается подтверждение TravelLine', confirmed:'TravelLine подтвердил доставку', error:'TravelLine вернул ошибку'}[state.delivery]);
             if (state.confirmation && state.confirmation.error) line(content, 'Ошибка TravelLine', JSON.stringify(state.confirmation.error));
+            }
             var hasHotelLink = h.url && /^https:\/\/(санатории-россии\.рф|xn----7sba6aaba8akdsdekah\.xn--p1ai)\//.test(h.url);
             if (hasHotelLink) {
                 var link = el('a', h.name).attr({href:h.url, target:'_blank', rel:'noopener noreferrer'});
@@ -116,13 +118,19 @@
                 adults:stay.adults,children:stay.children,total:stay.total.amountAfterTaxes,prepayment:b.paymentInfo.prepayment.value,
                 payment:b.paymentMethodComment,customer:b.customer,guests:stay.guests,comment:b.guestComment},true);
             if (b.paymentInfo.cancellation) line(content, 'Штраф при отмене', b.paymentInfo.cancellation.penaltyAmount + ' ' + b.paymentInfo.cancellation.currency);
-            content.append(boldLine('Сохранённые условия отмены')); list(content, state.rules);
-            if (caps.canEdit && state.canChange) {
+            content.append(boldLine(state.isDraft?'Условия тарифа на момент расчёта (будут проверены перед бронированием)':'Сохранённые условия отмены')); list(content, state.rules);
+            if(caps.canEdit && state.isDraft && state.canChange){
+                content.append(button('Изменить заявку','btn-primary',function(){editor(true);}).css('margin-right','8px'));
+                content.append(button('Сформировать бронирование в Comfort Booking','btn-success',function(){prepare('create',{});}).css('margin-right','8px'));
+                content.append(button('Закрыть предварительную заявку','btn-default',closeDraft));
+                content.append(el('p','Договор и счёт доступны до бронирования. После изменения данных сформируйте документы заново. Решение об отправке брони принимает менеджер независимо от оплаты.','text-muted'));
+            }
+            if (caps.canEdit && state.canChange && !state.isDraft) {
                 content.append(button('Изменить бронь', 'btn-primary', function () { editor(true); }).css('margin-right','8px'));
                 content.append(button('Отменить бронь', 'btn-danger', function () { cancel(false); }).css('margin-right','8px'));
-                if (caps.canWaive) content.append(button('Отменить без штрафа', 'btn-danger', function () { cancel(true); }));
+                if (caps.canWaive && !state.managerWorkflow) content.append(button('Отменить без штрафа', 'btn-danger', function () { cancel(true); }));
             }
-            if(caps.canEdit && !state.canChange && b.status!=='cancelled') {
+            if(caps.canEdit && !state.isDraft && !state.canChange && b.status!=='cancelled') {
                 content.append(button('Изменить бронь','btn-primary',function(){}).attr('data-cb-disabled','1').prop('disabled',true));
                 var reason=state.delivery==='waiting'?'Редактирование и отмена станут доступны после подтверждения предыдущей операции TravelLine. Статус обновляется автоматически.':
                     (state.delivery==='error'?'TravelLine вернул ошибку. Перед изменением брони требуется проверить её передачу.':'Изменение этой брони сейчас недоступно.');
@@ -168,8 +176,8 @@
         }
         function editor(modify) {
             if(poll)clearTimeout(poll);content.empty();var b=state.booking, selected=state.selection || {}, def=defaults.customer || {};
-            var title=modify?'Изменение брони':'Новая бронь'; content.append(el('h4',title));
-            content.append(el('p','Изменения отправляются после проверки и подтверждения. Предоплата берётся из проведённых платежей заявки; при её отсутствии передаётся оплата при заезде.','text-muted'));
+            var title=state.isDraft?'Изменение предварительной заявки':(modify?'Изменение брони':'Новая бронь'); content.append(el('h4',title));
+            content.append(el('p',state.isDraft?'Сохранение заявки не создаёт бронь в отеле. Для бронирования используется отдельная кнопка.':'Изменения отправляются после проверки и подтверждения. Оплата клиента учитывается в CRM.','text-muted'));
             var hotelId=modify ? +b.hotelId : (+defaults.hotelId || 0), hotelLabel=el('p',modify?state.hotel.name:(hotelId?'Объект из заявки: '+hotelId:'Выберите объект'));
             content.append(hotelLabel);
             if(!modify){
@@ -226,10 +234,19 @@
             var comment=field(offerActions,'Комментарий для объекта','text',modify?b.guestComment:'');comment.parent().css('margin',0);
             var offerSelect=$('<select class="form-control" style="max-width:900px;margin:12px 0"></select>'),offerRules=$('<div></div>'),offers=[];
             function clearOffers(){offers=[];offerSelect.empty();offerRules.empty();}
-            function input(){var o=offers[+offerSelect.val()]||{};return {hotelId:hotelId,arrivalDate:arrival.val(),departureDate:departure.val(),adults:+adults.val(),childrenAges:ages(),roomId:o.roomId,rateId:o.rateId,guests:guests(),documents:{customer:documentValues(buyerDocuments),guests:guestInputs.map(function(g){return documentValues(g.documents);})},customer:{lastName:surname.val(),firstName:name.val(),middleName:middle.val(),phone:phone.val(),email:email.val()},comment:comment.val()};}
+            function input(){var o=offers[+offerSelect.val()]||{};return {useSavedQuote:!!(state.isDraft&&o.savedDraft),hotelId:hotelId,arrivalDate:arrival.val(),departureDate:departure.val(),adults:+adults.val(),childrenAges:ages(),roomId:o.roomId,rateId:o.rateId,guests:guests(),documents:{customer:documentValues(buyerDocuments),guests:guestInputs.map(function(g){return documentValues(g.documents);})},customer:{lastName:surname.val(),firstName:name.val(),middleName:middle.val(),phone:phone.val(),email:email.val()},comment:comment.val()};}
             offerActions.append(button('Проверить цены и наличие','btn-primary',function(){if(!validAges())return;api('offers',{input:JSON.stringify(input())},function(d){clearOffers();offers=d.offers;offerSelect.append($('<option value="">Выберите номер и тариф</option>'));$.each(offers,function(i,o){offerSelect.append(el('option',o.room+' / '+o.rate+' — '+o.total+' RUB за весь период').val(i));});if(!offers.length)error('На выбранные даты и состав гостей нет подходящих предложений.');});}).css('height','34px'));content.append(offerSelect,offerRules);
+            if(state.isDraft){
+                offers=[{roomId:selected.roomId,rateId:selected.rateId,total:b.roomStays[0].total.amountAfterTaxes,rules:state.rules,savedDraft:true}];
+                offerSelect.append(el('option',selected.room+' / '+selected.rate+' — '+offers[0].total+' RUB (сохранённый расчёт)').val(0));
+            }
             offerSelect.on('change',function(){offerRules.empty();if(offerSelect.val()!=='')list(offerRules,(offers[+offerSelect.val()]||{}).rules);});
-            content.append(button('Проверить перед отправкой','btn-success',function(){if(!validAges())return;if(offerSelect.val()===null||offerSelect.val()===''||!offers.length){error('Сначала выберите доступный номер и тариф.');return;}prepare(modify?'modify':'create',input());}).css('margin-right','10px'),button('Назад','btn-default',render));
+            content.append(button(state.isDraft?'Проверить изменения заявки':'Проверить перед отправкой','btn-success',function(){if(!validAges())return;if(offerSelect.val()===null||offerSelect.val()===''||!offers.length){error('Сначала выберите доступный номер и тариф.');return;}prepare(state.isDraft?'draft-save':(modify?'modify':'create'),input());}).css('margin-right','10px'),button('Назад','btn-default',render));
+        }
+        function closeDraft(){
+            content.empty();content.append(el('h4','Закрытие предварительной заявки'));
+            var reason=field(content,'Причина закрытия','text','');
+            content.append(button('Проверить','btn-default',function(){prepare('draft-close',{reason:reason.val()});}),button('Назад','btn-default',render));
         }
         function cancel(waive) {
             if(poll)clearTimeout(poll);content.empty();content.append(el('h4',waive?'Отмена без штрафа — только для администратора':'Отмена брони'));
@@ -238,14 +255,14 @@
         }
         function prepare(operation,input) {
             api('prepare',{operation:operation,revision:state.revision,input:JSON.stringify(input)},function(d){
-                content.empty();content.append(el('h4','Проверьте перед отправкой'));var s=d.summary;
+                content.empty();var local=operation==='draft-save'||operation==='draft-close';content.append(el('h4',local?'Проверьте перед сохранением':'Проверьте перед отправкой'));var s=d.summary;
                 if(s.before){content.append(boldLine('Сейчас'));summary(content,s.before);}
-                if(s.after){content.append(boldLine('Будет передано'));summary(content,s.after);}
+                if(s.after){content.append(boldLine(local?'Будет сохранено в заявке':'Будет передано в Comfort Booking'));summary(content,s.after);}
                 if(s.penaltyAmount!==undefined){line(content,'Бронь',s.number);line(content,'Штраф к передаче',s.penaltyAmount+' '+s.currency);if(operation!=='waive')line(content,'Штраф по сохранённому правилу',s.standardPenalty+' '+s.currency);line(content,'Причина',s.reason);}
                 if(s.documents){content.append(boldLine('Документы — только для сайта и CRM'));documentSummary(content,s.documents);}
-                list(content,s.rules);content.append(el('p','Расчёт действует 2 минуты. После отправки нужно дождаться подтверждения TravelLine.','text-muted'));
-                var confirmText=s.after?'Передать '+(operation==='create'?'новую бронь':'изменение брони')+' на '+s.after.total+' RUB?':'Отменить бронь '+s.number+' со штрафом '+s.penaltyAmount+' '+s.currency+'?';
-                var submit=button('Подтвердить и отправить',operation==='cancel'||operation==='waive'?'btn-danger':'btn-success',function(){if(!w.confirm(confirmText))return;commit();});
+                list(content,s.rules);if(operation==='draft-close')line(content,'Причина',s.reason);content.append(el('p',local?'Изменения сохраняются только в заявке. В отель ничего не отправляется.': 'Расчёт действует 2 минуты. После отправки нужно дождаться подтверждения TravelLine.','text-muted'));
+                var confirmText=local?(operation==='draft-close'?'Закрыть заявку без создания брони?':'Сохранить изменения предварительной заявки?'):s.after?'Передать '+(operation==='create'?'новую бронь':'изменение брони')+' на '+s.after.total+' RUB?':'Отменить бронь '+s.number+' со штрафом '+s.penaltyAmount+' '+s.currency+'?';
+                var submit=button(local?'Подтвердить и сохранить':'Подтвердить и отправить',operation==='cancel'||operation==='waive'?'btn-danger':'btn-success',function(){if(!w.confirm(confirmText))return;commit();});
                 function commit(){api('commit',{token:d.token},function(result){state=result;render();},function(){submit.text('Повторить тот же запрос');});}
                 content.append(submit,button('Вернуться к состоянию брони','btn-default',load).css('margin-left','10px'));
             });

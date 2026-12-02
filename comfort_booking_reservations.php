@@ -16,13 +16,17 @@ try {
     if($operation==='waive'&&!in_array((int)$user['rights'],[5,6],true)){http_response_code(403);throw new RuntimeException('Отмена без штрафа доступна только администратору.');}
     if($action!=='detail'&&(int)$request['type']!==0)throw new RuntimeException('Бронирование доступно только из обычной туристической заявки.');
     // Only posted form values are untrusted. Identity, role, ownership and paid amount are read on the CRM server.
+    cbr_lock($p,$id);$locked=true;
+    $q=$p->prepare('SELECT id,id_user,active,id_obj,date_z,date_v,turist,type FROM reckoning WHERE id=?');$q->execute([$id]);$request=$q->fetch(PDO::FETCH_ASSOC);
+    if(!cbr_scope($user,$request,$action!=='detail'))throw new RuntimeException('Права на заявку изменились. Обновите страницу.');
+    if($action!=='detail' && (int)$request['type']!==0)throw new RuntimeException('Неподдерживаемый тип заявки.');
     $payments=cb_customer_payments($p,$id);$paid=number_format(max(0,(float)$payments['paid']),2,'.','');
     $input=json_decode((string)($_POST['input']??'{}'),true);if(!is_array($input))throw new RuntimeException('Некорректные данные.');
-    cbr_lock($p,$id);$locked=true;
-    $data=cbr_request(['action'=>$action,'requestId'=>$id,'actor'=>(int)$user['id'],'actorRights'=>(int)$user['rights'],'paid'=>$paid,
+    $input['hotelId']=(int)$request['id_obj'];
+    $data=cbr_request(['action'=>$action,'requestId'=>$id,'requestHotelId'=>(int)$request['id_obj'],'actor'=>(int)$user['id'],'actorRights'=>(int)$user['rights'],'paid'=>$paid,
         'operation'=>$operation,'revision'=>(string)($_POST['revision']??''),'token'=>(string)($_POST['token']??''),'search'=>(string)($_POST['search']??''),'input'=>$input]);
     $crmStatus=in_array($action,['detail','commit'],true)?cbr_sync_request($p,$id,$data):null;
-    $paymentSummary=!empty($data['booking'])?cb_payment_summary($p,$id,$data['booking']['roomStays'][0]['total']['amountAfterTaxes'],$data['booking']['status']==='cancelled'):null;
+    $paymentSummary=!empty($data['booking'])?cb_payment_summary($p,$id,$data['booking']['roomStays'][0]['total']['amountAfterTaxes'],in_array($data['booking']['status'],['cancelled','draft_closed'],true)):null;
     if (!empty($data['history'])) $data['history'] = cbr_history_staff($p, $data['history']);
     $defaults=['hotelId'=>(int)$request['id_obj'],'arrivalDate'=>$request['date_z'],'departureDate'=>$request['date_v']];
     if($action==='detail'){
@@ -30,7 +34,7 @@ try {
         $defaults['customer']=['firstName'=>$c['name']??'','lastName'=>$c['surname']??'','middleName'=>$c['otch']??'','phone'=>$c['telephone']??'','email'=>$c['email']??''];
     }
     echo json_encode(['success'=>true,'data'=>$data,'crmStatus'=>$crmStatus,'csrf'=>$csrf,'calendarCsrf'=>$calendarCsrf,'defaults'=>$defaults,'paid'=>$paid,'paymentSummary'=>$paymentSummary,
-        'canEdit'=>cbr_scope($user,$request,true)&&(int)$request['type']===0,'canWaive'=>in_array((int)$user['rights'],[5,6],true)],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+        'canEdit'=>cbr_scope($user,$request,true)&&(int)$request['type']===0,'canWaive'=>empty($data['managerWorkflow']) && empty($data['isDraft']) && in_array((int)$user['rights'],[5,6],true)],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
 } catch(Throwable $e) {
     if(http_response_code()===200)http_response_code($e instanceof DomainException?409:400);
     $message=$e instanceof PDOException?'Не удалось проверить заявку и права доступа.':$e->getMessage();

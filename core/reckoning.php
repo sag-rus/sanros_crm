@@ -2973,11 +2973,11 @@ function show_menu_document($connect){
     try {$isCb=cbr_is_request($connect,$id);} catch(Throwable $e){echo '<p>Не удалось проверить канал объекта. Обновите меню.</p>';return;}
     if($isCb){
         echo '<span class="hr_label">Документы<hr /></span>';
-        try{cbr_document_data($connect,$id);}catch(Throwable $e){
+        try{$cbDocument=cbr_document_data($connect,$id);}catch(Throwable $e){
             echo '<p class="text-muted">Счет, договоры и ваучер доступны после подтверждения текущей брони TravelLine и синхронизации заявки. Обновите данные брони.</p>';return;
         }
         echo '<span onclick="show_bill('.$id.')">Счет</span>';
-        echo '<span onclick="show_obmen('.$id.')">Ваучер</span>';
+        if(empty($cbDocument['isDraft']))echo '<span onclick="show_obmen('.$id.')">Ваучер</span>';
         echo '<span onclick="show_contract('.$id.', 1)">Договор</span>';
         echo '<span onclick="show_contract('.$id.', 2)">Договор туристский</span>';
         return;
