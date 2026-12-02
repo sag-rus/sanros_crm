@@ -57,7 +57,12 @@
         }
         function load() { api('detail', {}, function (d) { state = d; render(); }); }
         function line(target, label, value) { target.append(el('p', label + ': ' + (value === null || value === undefined || value === '' ? '—' : value))); }
-        function list(target, values) { $.each(values || [], function (_, t) { target.append(el('p', t, 'text-muted')); }); }
+        function cancellationTerms(target, values) {
+            var terms = $.grep(values || [], function (t) { return typeof t === 'string' && $.trim(t) !== ''; });
+            target.append(el('p', '', 'cb-cancellation-terms')
+                .append(el('strong', 'Условия отмены: ', 'text-danger').css('color', '#a94442'))
+                .append(el('span', terms.length ? terms.join(' ') : 'Условия отмены не переданы.')));
+        }
         function personName(p) { return [p.lastName, p.firstName, p.middleName].filter(Boolean).join(' '); }
         function summary(target, s, hideHotel) {
             if (!hideHotel) line(target, 'Объект', s.hotel);
@@ -118,7 +123,8 @@
                 adults:stay.adults,children:stay.children,total:stay.total.amountAfterTaxes,prepayment:b.paymentInfo.prepayment.value,
                 payment:b.paymentMethodComment,customer:b.customer,guests:stay.guests,comment:b.guestComment},true);
             if (b.paymentInfo.cancellation) line(content, 'Штраф при отмене', b.paymentInfo.cancellation.penaltyAmount + ' ' + b.paymentInfo.cancellation.currency);
-            content.append(boldLine(state.isDraft?'Условия тарифа на момент расчёта (будут проверены перед бронированием)':'Сохранённые условия отмены')); list(content, state.rules);
+            cancellationTerms(content, state.rules);
+            if(state.isDraft)content.append(el('p','Условия тарифа на момент расчёта; будут проверены перед бронированием.','text-muted'));
             if(caps.canEdit && state.isDraft && state.canChange){
                 content.append(button('Изменить заявку','btn-primary',function(){editor(true);}).css('margin-right','8px'));
                 content.append(button('Сформировать бронирование в Comfort Booking','btn-success',function(){prepare('create',{});}).css('margin-right','8px'));
@@ -240,7 +246,7 @@
                 offers=[{roomId:selected.roomId,rateId:selected.rateId,total:b.roomStays[0].total.amountAfterTaxes,rules:state.rules,savedDraft:true}];
                 offerSelect.append(el('option',selected.room+' / '+selected.rate+' — '+offers[0].total+' RUB (сохранённый расчёт)').val(0));
             }
-            offerSelect.on('change',function(){offerRules.empty();if(offerSelect.val()!=='')list(offerRules,(offers[+offerSelect.val()]||{}).rules);});
+            offerSelect.on('change',function(){offerRules.empty();if(offerSelect.val()!=='')cancellationTerms(offerRules,(offers[+offerSelect.val()]||{}).rules);});
             content.append(button(state.isDraft?'Проверить изменения заявки':'Проверить перед отправкой','btn-success',function(){if(!validAges())return;if(offerSelect.val()===null||offerSelect.val()===''||!offers.length){error('Сначала выберите доступный номер и тариф.');return;}prepare(state.isDraft?'draft-save':(modify?'modify':'create'),input());}).css('margin-right','10px'),button('Назад','btn-default',render));
         }
         function closeDraft(){
@@ -260,7 +266,7 @@
                 if(s.after){content.append(boldLine(local?'Будет сохранено в заявке':'Будет передано в Comfort Booking'));summary(content,s.after);}
                 if(s.penaltyAmount!==undefined){line(content,'Бронь',s.number);line(content,'Штраф к передаче',s.penaltyAmount+' '+s.currency);if(operation!=='waive')line(content,'Штраф по сохранённому правилу',s.standardPenalty+' '+s.currency);line(content,'Причина',s.reason);}
                 if(s.documents){content.append(boldLine('Документы — только для сайта и CRM'));documentSummary(content,s.documents);}
-                list(content,s.rules);if(operation==='draft-close')line(content,'Причина',s.reason);content.append(el('p',local?'Изменения сохраняются только в заявке. В отель ничего не отправляется.': 'Расчёт действует 2 минуты. После отправки нужно дождаться подтверждения TravelLine.','text-muted'));
+                cancellationTerms(content,s.rules);if(operation==='draft-close')line(content,'Причина',s.reason);content.append(el('p',local?'Изменения сохраняются только в заявке. В отель ничего не отправляется.': 'Расчёт действует 2 минуты. После отправки нужно дождаться подтверждения TravelLine.','text-muted'));
                 var confirmText=local?(operation==='draft-close'?'Закрыть заявку без создания брони?':'Сохранить изменения предварительной заявки?'):s.after?'Передать '+(operation==='create'?'новую бронь':'изменение брони')+' на '+s.after.total+' RUB?':'Отменить бронь '+s.number+' со штрафом '+s.penaltyAmount+' '+s.currency+'?';
                 var submit=button(local?'Подтвердить и сохранить':'Подтвердить и отправить',operation==='cancel'||operation==='waive'?'btn-danger':'btn-success',function(){if(!w.confirm(confirmText))return;commit();});
                 function commit(){api('commit',{token:d.token},function(result){state=result;render();},function(){submit.text('Повторить тот же запрос');});}
