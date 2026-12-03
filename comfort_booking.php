@@ -60,7 +60,11 @@ try {
     }
     elseif($action==='server-metrics') $data=cbm_request(['action'=>$action,'hours'=>(int)($_POST['hours']??6)]);
     elseif(in_array($action,['count','analytics'],true)) $data=cbm_request(['action'=>$action]);
-    else $data=cbm_request(['action'=>$action,'id'=>(int)($_POST['id']??0),'expected'=>(string)($_POST['expected']??''),'actor'=>(int)$user['id'],'replaceId'=>(int)($_POST['replaceId']??0),'replaceName'=>cbm_replacement_name($_POST['replaceId']??0)]);
+    else {
+        $payload=['action'=>$action,'id'=>(int)($_POST['id']??0),'expected'=>(string)($_POST['expected']??''),'actor'=>(int)$user['id'],'replaceId'=>(int)($_POST['replaceId']??0),'replaceName'=>cbm_replacement_name($_POST['replaceId']??0)];
+        if(array_key_exists('locationId',$_POST))$payload['locationId']=$_POST['locationId'];
+        $data=cbm_request($payload);
+    }
     if($action==='approve' && !empty($_POST['replaceId']))cbm_reconcile_replacements();
     echo json_encode(['success'=>true,'data'=>$data,'csrf'=>$csrf,'canModerate'=>(int)$user['rights']>=3],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
 } catch(Throwable $e) {

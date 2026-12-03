@@ -2232,7 +2232,7 @@ function comfort_booking_panel(){
     var metadataImport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Загрузить метатеги</button>').appendTo(bulkBar);
     var urlExport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Выгрузить URL адреса</button>').appendTo(bulkBar);
     $('<p class="text-muted" style="margin-top:8px">').text('Выбор действует только на текущей странице. Объекты с аналогами доступны для выгрузки метатегов. Для группового одобрения и отключения выберите объекты без аналогов. Загрузка метатегов работает без выбора объектов. Для одобрения выберите только ожидающие модерации объекты с завершённым поиском. «Отключить» отключает выбранные объекты.').appendTo(bulkBar);
-    var rows=[],page=1,pages=1,total=0,csrf='',canModerate=false,busy=false,xhr=null,sequence=0,timer=null,selected={},fetching=false;
+    var rows=[],placementDirections=[],page=1,pages=1,total=0,csrf='',canModerate=false,busy=false,xhr=null,sequence=0,timer=null,selected={},fetching=false;
     function eligible(row){return canModerate && row.state!=='disabled' && !(row.analogSearch && row.analogSearch.matches.length);}
     function chosen(){return rows.filter(function(row){return selected[row.id] && canModerate;});}
     function updateSelection(){
@@ -2356,7 +2356,7 @@ function comfort_booking_panel(){
                 (result.data.types||[]).forEach(function(item){$('<option>').val(item.id).text(item.name).appendTo(typeFilter);});
                 typeFilter.val(selectedType).prop('disabled',false);
                 renderDirections(result.data.directions||[]);
-                comfort_booking_count(result.data.pendingCount);rows=result.data.rows;page=result.data.page;pages=result.data.pages;total=result.data.total;csrf=result.csrf;canModerate=result.canModerate;render();
+                comfort_booking_count(result.data.pendingCount);placementDirections=result.data.placementDirections||[];rows=result.data.rows;page=result.data.page;pages=result.data.pages;total=result.data.total;csrf=result.csrf;canModerate=result.canModerate;render();
             }).fail(function(response,why){if(why!=='abort'&&seq===sequence)showError(response);})
             .always(function(){if(seq===sequence){fetching=false;loading.hide();refresh.prop('disabled',busy);render();if(typeof notice==='string')message.attr('class','alert alert-info').text(notice);}});
     }
@@ -2386,18 +2386,18 @@ function comfort_booking_panel(){
     }
     function change(row,action){
         if(busy)return;
-        if(action==='approve' && row.analogSearch && row.analogSearch.matches.length){approvalDialog(row);return;}
-        var question=action==='approve'
-            ?'Одобрить «'+row.name+'»? Объект пройдёт модерацию, запрет индексации будет снят.'
-            :'Отключить «'+row.name+'»? Объект исчезнет с сайта, входящие обновления не будут применяться.';
+        if(action==='approve'){approvalDialog(row);return;}
+        var question='Отключить «'+row.name+'»? Объект исчезнет с сайта, входящие обновления не будут применяться.';
         if(!confirm(question))return;
         submitChange(row,action,0);
     }
-    function submitChange(row,action,replaceId,dialog){
+    function submitChange(row,action,replaceId,dialog,locationId){
         if(busy)return;
         busy=true;render();message.empty().removeClass('alert alert-danger');
         if(dialog)dialog.find('button,select').prop('disabled',true);
-        $.ajax({url:'comfort_booking.php',type:'POST',dataType:'json',timeout:45000,data:{action:action,id:row.id,expected:row.state,csrf:csrf,replaceId:replaceId}})
+        var data={action:action,id:row.id,expected:row.state,csrf:csrf,replaceId:replaceId};
+        if(action==='approve' && locationId!==undefined)data.locationId=locationId;
+        $.ajax({url:'comfort_booking.php',type:'POST',dataType:'json',timeout:45000,data:data})
             .done(function(){if(dialog)dialog.modal('hide');busy=false;load();})
             .fail(function(response){
                 if(dialog)dialog.find('[role=alert]').text(responseError(response,'Связь прервана. Закройте окно и обновите список перед повтором.'));
@@ -2413,7 +2413,7 @@ function comfort_booking_panel(){
         $('<label for="cb-replacement">').text('Объект для замены').appendTo(body);
         var choice=$('<select id="cb-replacement" class="form-control">').appendTo(body);
         $('<option value="0">').text('не заменять никакой объект').appendTo(choice);
-        row.analogSearch.matches.forEach(function(item){
+        ((row.analogSearch && row.analogSearch.matches)||[]).forEach(function(item){
             var label=item.name+' — ID '+item.id;
             var option=$('<option>').val(item.id).text(label).appendTo(choice);
             if(item.unavailableReason){
@@ -2421,6 +2421,15 @@ function comfort_booking_panel(){
                 $('<p class="text-muted">').text(label+'. '+item.unavailableReason).appendTo(body);
             }
         });
+        $('<label for="cb-approval-location" style="margin-top:15px">').text('Регион / город размещения').appendTo(body);
+        var location=$('<select id="cb-approval-location" class="form-control" required>').appendTo(body);
+        $('<option value="">').text('Выберите регион или город').appendTo(location);
+        placementDirections.forEach(function(item){
+            $('<option>').val(item.id).text(item.path||item.name).appendTo(location);
+        });
+        location.val(String(row.location_id||''));
+        if(!location.val())location.val('');
+        $('<p class="text-muted" style="margin-top:8px">').text('Выбранный регион или город определяет размещение в каталоге и сохраняется при обновлениях Comfort Booking. URL страницы сохраняется; при замене используется URL аналога.').appendTo(body);
         var help=$('<p style="margin-top:15px">').appendTo(body);
         choice.on('change',function(){
             help.text(choice.val()==='0'
@@ -2429,7 +2438,13 @@ function comfort_booking_panel(){
         }).trigger('change');
         $('<div class="text-danger" role="alert">').appendTo(body);
         var footer=$('<div class="modal-footer">').appendTo(content);
-        $('<button type="button" class="btn btn-success">').text('Одобрить').on('click',function(){submitChange(row,'approve',Number(choice.val()),modal);}).appendTo(footer);
+        var approveButton=$('<button type="button" class="btn btn-success">').text('Одобрить').on('click',function(){
+            if(!location.val()){
+                modal.find('[role=alert]').text('Выберите регион или город размещения.');return;
+            }
+            submitChange(row,'approve',Number(choice.val()),modal,Number(location.val()));
+        }).appendTo(footer);
+        location.on('change',function(){approveButton.prop('disabled',busy||!location.val());}).trigger('change');
         $('<button type="button" class="btn btn-default">').text('Отмена').on('click',function(){if(!busy)modal.modal('hide');}).appendTo(footer);
         modal.on('hidden.bs.modal',function(){modal.remove();}).modal({backdrop:'static',keyboard:false});
     }
