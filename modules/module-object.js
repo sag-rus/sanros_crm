@@ -2229,6 +2229,7 @@ function comfort_booking_panel(){
     var bulkApprove=$('<button type="button" class="btn btn-success" style="margin-right:8px">Одобрить</button>').appendTo(bulkBar);
     var bulkDisable=$('<button type="button" class="btn btn-danger">Отключить</button>').appendTo(bulkBar);
     var metadataExport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Выгрузить метатеги</button>').appendTo(bulkBar);
+    var urlExport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Выгрузить URL адреса</button>').appendTo(bulkBar);
     var metadataImport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Загрузить метатеги</button>').appendTo(bulkBar);
     $('<p class="text-muted" style="margin-top:8px">').text('Выбор действует только на текущей странице. Объекты с аналогами доступны для выгрузки метатегов. Для группового одобрения и отключения выберите объекты без аналогов. Загрузка метатегов работает без выбора объектов. Для одобрения выберите только ожидающие модерации объекты с завершённым поиском. «Отключить» отключает выбранные объекты.').appendTo(bulkBar);
     var rows=[],page=1,pages=1,total=0,csrf='',canModerate=false,busy=false,xhr=null,sequence=0,timer=null,selected={},fetching=false;
@@ -2241,6 +2242,7 @@ function comfort_booking_panel(){
         bulkApprove.prop('disabled',busy||fetching||!picked.length||picked.some(function(row){return !eligible(row)||row.state!=='pending'||!row.analogSearch;}));
         bulkDisable.prop('disabled',busy||fetching||!picked.length||picked.some(function(row){return !eligible(row);}));
         metadataExport.prop('disabled',busy||fetching||!picked.length);
+        urlExport.prop('disabled',busy||fetching||!picked.length);
         metadataImport.prop('disabled',busy||fetching||!csrf);
     }
     selectAll.on('change',function(){var checked=this.checked;selected={};if(checked && canModerate)rows.forEach(function(row){selected[row.id]=true;});render();});
@@ -2248,6 +2250,22 @@ function comfort_booking_panel(){
     bulkDisable.on('click',function(){bulkChange('disable');});
     metadataExport.on('click',function(){if(!busy&&!fetching&&canModerate)cbMetadataExport(chosen().map(function(row){return Number(row.id);}),csrf);});
     metadataImport.on('click',function(){if(!busy&&!fetching&&canModerate)cbMetadataImport(csrf);});
+    urlExport.on('click',function(){
+        var picked=chosen();
+        if(busy||fetching||!canModerate||!picked.length)return;
+        var missing=picked.filter(function(row){return typeof row.url!=='string'||!/^https:\/\/санатории-россии\.рф\/[^\s]+$/.test(row.url);});
+        if(missing.length){
+            message.attr('class','alert alert-danger').text('Не удалось выгрузить URL: у объектов '+missing.map(function(row){return row.id;}).join(', ')+' нет корректной ссылки. Обновите список.');
+            return;
+        }
+        var text=picked.map(function(row){return row.url;}).join('\r\n')+'\r\n';
+        var url=URL.createObjectURL(new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'}));
+        var link=document.createElement('a');
+        link.href=url;link.download='comfort-booking-urls.txt';
+        document.body.appendChild(link);link.click();link.remove();
+        setTimeout(function(){URL.revokeObjectURL(url);},60000);
+        message.attr('class','alert alert-info').text('Файл URL подготовлен. Объектов: '+picked.length+'.');
+    });
     function responseError(response,fallback){
         var result=response.responseJSON;
         if(!result && response.responseText){

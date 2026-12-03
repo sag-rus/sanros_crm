@@ -31,9 +31,28 @@ assert($('.cb-bulk-actions .btn-success').prop('disabled'));assert($('.cb-bulk-a
 exportButton().click();assert.deepStrictEqual(exportIds,[1,2,3,4,5]);
 all().prop('checked',false).trigger('change');check(0);check(3);check(4);
 assert(!$('.cb-bulk-actions .btn-danger').prop('disabled'));
+// URL export uses only selected rows, preserves list order and does not send moderation requests.
+const urlButton=()=>$('button').filter((i,e)=>$(e).text()==='Выгрузить URL адреса');
+let exportedBlob,download;
+w.Blob=function(parts,options){this.parts=parts;this.type=options.type;};
+w.URL.createObjectURL=blob=>{exportedBlob=blob;return 'blob:test';};
+w.URL.revokeObjectURL=()=>{};
+w.HTMLAnchorElement.prototype.click=function(){download=this.download;};
+rows.forEach(r=>{r.url='https://санатории-россии.рф/отели/объект-'+r.id;});
+const beforeExport=calls.length;
+urlButton().click();
+assert.strictEqual(download,'comfort-booking-urls.txt');
+assert.strictEqual(exportedBlob.type,'text/plain;charset=utf-8');
+assert.strictEqual(exportedBlob.parts.join(''),'\uFEFF'+[rows[0].url,rows[3].url,rows[4].url].join('\r\n')+'\r\n');
+assert.strictEqual(calls.length,beforeExport,'URL export needs no server request');
+exportedBlob=null;rows[3].url='https://санатории-россии.рф/invalid\nextra';urlButton().click();
+assert.strictEqual(exportedBlob,null);assert($('.alert-danger').text().includes('4'));
+rows[3].url='https://санатории-россии.рф/отели/объект-4';
+all().prop('checked',false).trigger('change');assert(urlButton().prop('disabled'));
+check(0);check(3);check(4);
 // Moderation still requires eligible rows, submits sequentially and stops on uncertainty.
 $('.cb-bulk-actions .btn-danger').click();assert.strictEqual(bulk().length,1);assert.strictEqual(bulk()[0].id,1);
-assert(all().prop('disabled'));assert($('form input').prop('disabled'));
+assert(urlButton().prop('disabled'));assert(all().prop('disabled'));assert($('form input').prop('disabled'));
 pending.shift().resolve({success:true});assert.strictEqual(bulk()[1].id,4);
 pending.shift().reject({status:0});assert.strictEqual(bulk().length,2);assert($('.alert-info').text().includes('остановлена'));assert.strictEqual($('.cb-row-select:checked').length,0);
 // Approval sends only chosen pending entries with a completed empty search.
