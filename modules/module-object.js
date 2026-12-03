@@ -2229,8 +2229,8 @@ function comfort_booking_panel(){
     var bulkApprove=$('<button type="button" class="btn btn-success" style="margin-right:8px">Одобрить</button>').appendTo(bulkBar);
     var bulkDisable=$('<button type="button" class="btn btn-danger">Отключить</button>').appendTo(bulkBar);
     var metadataExport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Выгрузить метатеги</button>').appendTo(bulkBar);
-    var urlExport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Выгрузить URL адреса</button>').appendTo(bulkBar);
     var metadataImport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Загрузить метатеги</button>').appendTo(bulkBar);
+    var urlExport=$('<button type="button" class="btn btn-default" style="margin-left:8px">Выгрузить URL адреса</button>').appendTo(bulkBar);
     $('<p class="text-muted" style="margin-top:8px">').text('Выбор действует только на текущей странице. Объекты с аналогами доступны для выгрузки метатегов. Для группового одобрения и отключения выберите объекты без аналогов. Загрузка метатегов работает без выбора объектов. Для одобрения выберите только ожидающие модерации объекты с завершённым поиском. «Отключить» отключает выбранные объекты.').appendTo(bulkBar);
     var rows=[],page=1,pages=1,total=0,csrf='',canModerate=false,busy=false,xhr=null,sequence=0,timer=null,selected={},fetching=false;
     function eligible(row){return canModerate && row.state!=='disabled' && !(row.analogSearch && row.analogSearch.matches.length);}
