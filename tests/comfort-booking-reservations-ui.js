@@ -7,7 +7,7 @@ let prepareEstimate=null,prepareRules=[],draftMode=false,newWorkflow=false,prepa
 let paymentSummary={state:'partial',received:'600.00',refunded:'0.00',pending:'100.00',remaining:'1400.00',overpaid:'0.00'};
 const person={firstName:'Test',lastName:'Guest',phone:'+70000000000'};
 const offer={roomId:10,rateId:20,room:'Room',rate:'Rate',total:'2000.00',rules:['First night penalty']};
-const summary={hotel:'Fixture',arrival:'2026-11-10',departure:'2026-11-12',room:'Room',rate:'Rate',adults:1,children:0,total:'2000.00',prepayment:'0.00',payment:'Cash',customer:person,guests:[person]};
+const summary={hotel:'Fixture',arrival:'2026-11-10',departure:'2026-11-12',room:'Room',rate:'Rate',adults:1,children:0,total:'2000.00',prepayment:'2000.00',payment:'100% предоплата через Comfort Booking',channelFullPrepay:true,customer:person,guests:[person]};
 const booking={number:'fixture',hotelId:'101',status:'new',arrivalDate:summary.arrival,departureDate:summary.departure,paymentInfo:{prepayment:{value:'0.00'}},paymentMethodComment:'Cash',customer:person,roomStays:[{adults:1,children:0,total:{amountAfterTaxes:'2000.00'},guests:[person]}]};
 const historyEvents=[
  {action:'create',created:1793913993,actor_id:75,actorName:'tester — Иван Петров',details:{after:summary}},
@@ -133,8 +133,10 @@ function ok(v,m){assert(v,m);checks++;}
  ok(calls.filter(x=>x.action==='prepare').slice(-1)[0].operation==='draft-save','draft editor saves locally');
  ok($('button').filter(function(){return $(this).text()==='Подтвердить и сохранить';}).length===1,'local confirmation distinct from channel send');
  click('Открыть / обновить');await wait();click('Сформировать бронирование в Comfort Booking');await wait();
+ ok($('#info_turist').text().includes('100% предоплата — 2000.00 RUB'),'draft conversion preview shows full channel prepay');
  for(const rules of [[],['Независимо от времени отмены — без штрафа.'],['Точка отсчёта: время заезда.','Штраф <100%> стоимости первой ночи.']]){
    prepareRules=rules;click('Открыть / обновить');await wait();click('Сформировать бронирование в Comfort Booking');await wait();
+ ok($('#info_turist').text().includes('100% предоплата — 2000.00 RUB'),'draft conversion preview shows full channel prepay');
    const terms=$('.cb-cancellation-terms');
    ok(terms.length===1&&terms.find('strong').text()==='Условия отмены: '&&terms.find('strong').css('color')==='rgb(169, 68, 66)','separate cancellation row with bold red heading');
    ok(terms.find('span').text()===(rules.length?rules.join(' '):'Условия отмены не переданы.')&&!terms.hasClass('text-muted'),'missing, free and penalty terms are visible in confirmation');
@@ -144,6 +146,7 @@ function ok(v,m){assert(v,m);checks++;}
  for(const amount of ['0.00','900.00',null]){
    prepareEstimate=amount===null?null:{lines:['При отмене сейчас — '+amount+' RUB.','С 09.11.2026 14:00:00 — 900.00 RUB.']};
    click('Открыть / обновить');await wait();click('Сформировать бронирование в Comfort Booking');await wait();
+ ok($('#info_turist').text().includes('100% предоплата — 2000.00 RUB'),'draft conversion preview shows full channel prepay');
    const calculation=$('.cb-cancellation-terms').next('.cb-cancellation-estimate');
    ok(calculation.length===1&&calculation.find('strong').text()==='Расчёт штрафа за отмену: ','calculation is directly below cancellation terms');
    ok(calculation.text().includes(amount===null?'Расчёт пока недоступен':amount+' RUB'),'zero, nonzero and unavailable calculation displayed explicitly');

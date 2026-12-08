@@ -78,7 +78,10 @@
             line(target, 'Гости', s.adults + ' взрослых, ' + s.children + ' детей');
             line(target, 'Стоимость', s.total + ' RUB');
             if (hideHotel) paymentSummary();
-            else if(!state.isDraft) line(target, 'Предоплата для TravelLine', s.prepayment + ' RUB');
+            else if(s.channelFullPrepay) {
+                line(target, 'Оплата для Comfort Booking / TravelLine', '100% предоплата — ' + s.prepayment + ' RUB');
+                target.append(el('p','Фактические платежи клиента и задолженность учитываются отдельно в CRM.','text-muted'));
+            } else if(!state.isDraft) line(target, 'Предоплата для TravelLine', s.prepayment + ' RUB');
             line(target, 'Заказчик', personName(s.customer || {}));
             $.each(s.guests || [], function (_, g) { line(target, 'Гость', personName(g) + (g.isChild ? ' (' + g.age + ' лет)' : '')); });
             if (s.comment) line(target, 'Комментарий', s.comment);
