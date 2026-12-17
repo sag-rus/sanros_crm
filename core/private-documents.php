@@ -11,7 +11,7 @@ function crm_document_path($bucket, $name)
     if (!in_array($bucket, ['forms','schet','stage'], true) || !crm_document_valid_name($name)) {
         throw new InvalidArgumentException('Invalid document reference');
     }
-    $root = realpath(getenv('SANATA_CRM_DOCUMENT_DIR') ?: '/var/lib/sanata-crm/documents');
+    $root = realpath(getenv('SANATA_CRM_DOCUMENT_DIR') ?: '/home/rustem/crm-documents');
     $webRoot = realpath($_SERVER['DOCUMENT_ROOT'] ?? '/var/www');
     $dir = $root ? realpath($root.'/'.$bucket) : false;
     if (!$dir || $dir !== $root.'/'.$bucket

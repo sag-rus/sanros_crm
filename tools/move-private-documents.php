@@ -6,13 +6,12 @@ if (PHP_SAPI!=='cli' || !function_exists('posix_geteuid') || posix_geteuid()!==0
     exit(2);
 }
 require dirname(__DIR__).'/core/private-documents.php';
-$base='/var/lib/sanata-crm';
-$root=$base.'/documents';
+$root='/home/rustem/crm-documents';
 $legacy=realpath(dirname(__DIR__).'/temp');
 if (!$legacy || $legacy!==dirname(__DIR__).'/temp' || getenv('SANATA_CRM_DOCUMENT_DIR')) {
     throw new RuntimeException('Unexpected storage configuration');
 }
-foreach ([$base,$root,$root.'/forms',$root.'/schet',$root.'/stage',$root.'/legacy-upload'] as $dir) {
+foreach ([$root,$root.'/forms',$root.'/schet',$root.'/stage',$root.'/legacy-upload'] as $dir) {
     if (is_link($dir) || (!is_dir($dir) && !mkdir($dir,0750))) throw new RuntimeException('Cannot prepare private storage');
     $writable=in_array(basename($dir),['forms','schet','stage'],true);
     if (!chown($dir,$writable?'www-data':'root') || !chgrp($dir,'www-data') || !chmod($dir,0750)) {
