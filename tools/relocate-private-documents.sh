@@ -5,8 +5,8 @@ test "$(id -u)" = 0
 source_dir=/var/lib/sanata-crm/documents
 target_dir=/home/rustem/crm-documents
 test -d "$source_dir" && test ! -L "$source_dir" && test ! -L "$target_dir"
-test "$(realpath /home/rustem)" = /home/rustem
-test "$(realpath "$source_dir")" = "$source_dir"
+test "$(readlink -f /home/rustem)" = /home/rustem
+test "$(readlink -f "$source_dir")" = "$source_dir"
 test -z "$(find "$source_dir" -mindepth 1 ! -type f ! -type d -print -quit)"
 
 verify_copy() {
