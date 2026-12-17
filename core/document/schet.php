@@ -458,7 +458,7 @@ th{
 		$pdf = new HTML2PDF("P", "A4", "en", array(0, 0, 0, 0), "UTF-8");
 		$pdf->WriteHTML($content);
 		if($for == "email"){
-			$file = $directory."/temp/forms/bron".$id.".pdf";
+			$file = crm_document_path('forms','bron'.$id.".pdf");
 			$pdf->Output($file, "F");
 			return $file;
 		}else

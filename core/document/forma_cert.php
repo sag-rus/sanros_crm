@@ -71,7 +71,7 @@ function review_forma_certificate($connect, $type, $id){
 		$pdf = new HTML2PDF("H", "A4", "en", array(0, 0, 0, 0), "UTF-8");
 		$pdf->WriteHTML($content); 
 		if($type_PDF == "email"){
-			$file = "temp/forms/".$trans.".pdf";
+			$file = crm_document_path('forms',$trans.".pdf");
 			$pdf->Output($file, "F");
 			return $file;
 		}else

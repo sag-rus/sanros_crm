@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/private-documents.php';
 $directory = __DIR__."/..";
 
 $gsok = array(61 => "", 62 => "", 63 => "", 64 => "", 71 => "", 138 => "", 494 => "");

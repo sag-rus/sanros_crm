@@ -1908,7 +1908,8 @@ function show_schet_klient($connect){
 				$text = "Заявление на возврат";
 			if($schet_san_el["type"] == "resetting")
 				$text = "Заявление перезачет";
-			$html.= "<div class='alert alert-success well-sm'><i class='fa fa-file-word-o'></i> <a href='temp/schet/".$schet_san_el["doc"]."' target='_blank' class='alert-link'>".$text."</a> <button type='button' class='btn btn-danger btn-xs' onclick='delete_schet_san(\"".$id."\", \"".$index."\")'>&nbsp;<i class='fa fa-times-circle'></i>&nbsp;</button></div>";
+			$link=htmlspecialchars(crm_document_link($id,$schet_san_el["doc"]),ENT_QUOTES,'UTF-8');
+			$html.= "<div class='alert alert-success well-sm'><i class='fa fa-file-word-o'></i> <a href='".$link."' target='_blank' rel='noopener' class='alert-link'>".$text."</a> <button type='button' class='btn btn-danger btn-xs' onclick='delete_schet_san(\"".$id."\", \"".$index."\")'>&nbsp;<i class='fa fa-times-circle'></i>&nbsp;</button></div>";
 		}
 	}
 	    $html .= "<div class='well well-sm'>";
@@ -2769,38 +2770,52 @@ function upload_document($connect){
 	global $session_login;
 	$id = $_POST["id"];
 	$type = $_POST["type"];
-	$file = str_replace("../", "", $_POST["file"]);
+	$token = $_POST['file'] ?? '';
+	if (!$session_login || !is_string($token) || !preg_match('/^[a-f0-9]{48}$/D',$token)) return 'upload_failed';
+	$upload = $_SESSION['crm_document_uploads'][$token] ?? null;
+	if (!$upload || $upload['expires'] < time() || !crm_document_valid_name($upload['name'])) return 'upload_failed';
+	$file = crm_document_path('stage',$token);
+	if (!is_file($file) || is_link($file)) return 'upload_failed';
+	unset($_SESSION['crm_document_uploads'][$token]);
+	$name = $upload['name'];
 	if($type == "chat"){
-		$name = uniqId()."_".basename($file);
+		$name = uniqId()."_".$name;
+		if (!copy($file, "temp/chat/".$name)) return 'upload_failed';
 		$connect->query("INSERT INTO chat_message(chat, user, attach) VALUES (?i, ?i, ?s)", $id, $session_login, $name);
-		copy($file, "temp/chat/".$name);
+		unlink($file);
 		return write_message_chat($connect, $connect->insertId());
 	}elseif($type == "news"){
-		$name = basename($file);
 		$type = exif_imagetype($file);
 		if($type != 1 AND $type != 2 AND $type != 3){
 			unlink($file);
 			return 1;
 		}
 		$new = "temp/news/".$id."/".$name;
-		if(file_exists($new))
+		if(file_exists($new)){
+			unlink($file);
 			return 2;
-		copy($file, $new);
+		}
+		if (!copy($file, $new)) return 'upload_failed';
+		unlink($file);
 		return $new;
 	}else{
-		$documents = json_decode($connect->getOne("SELECT doc_schet_san FROM reckoning WHERE id=?i", $id), TRUE);
-		$document = $id."_".count($documents)."_".basename($file);
+		if (!in_array($type,['bill','garant','return','resetting'],true)) return 'upload_failed';
+		$row=$connect->getRow("SELECT doc_schet_san FROM reckoning WHERE id=?i", $id);
+		if (!$row) return 'upload_failed';
+		$documents = (array)json_decode((string)$row['doc_schet_san'], TRUE);
+		$document = (int)$id."_".bin2hex(random_bytes(8))."_".$name;
+		if (!rename($file,crm_document_path('schet',$document))) return 'upload_failed';
 		$index = count($documents);
 		$documents[$index]["doc"] = $document;
 		$documents[$index]["type"] = $type;
 		$connect->query("UPDATE reckoning SET doc_schet_san=?s WHERE id=?i", json_encode($documents), $id);
-		copy($file, "temp/schet/".$document);
 	}
-	unlink($file);
 }
 
 
 function delete_schet_san($connect){
+	global $session_login;
+	if (!$session_login) return;
 	$id = $_POST["id"];
 	$index = $_POST["index"];
 	$documents = json_decode($connect->getOne("SELECT doc_schet_san FROM reckoning WHERE id=?i", $id), TRUE);
@@ -2808,7 +2823,10 @@ function delete_schet_san($connect){
 	unset($documents[$index]);
 	sort($documents);
 	$connect->query("UPDATE reckoning SET doc_schet_san=?s WHERE id=?i", json_encode($documents), $id);
-	unlink("temp/schet/".$file);
+	if (crm_document_valid_name($file)) {
+		$path=crm_document_path('schet',$file);
+		if (is_file($path) && !is_link($path)) unlink($path);
+	}
 }
 
 

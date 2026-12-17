@@ -11,7 +11,10 @@
 	foreach($data as $row){
 		$array = json_decode($row["doc_schet_san"], TRUE);
 		foreach($array as $document){
-			unlink($directory."/temp/schet/".$document["doc"]);
+			if (crm_document_valid_name($document["doc"])) {
+				$path=crm_document_path('schet',$document["doc"]);
+				if (is_file($path) && !is_link($path)) unlink($path);
+			}
 		}
 		$connect->query("UPDATE reckoning SET doc_schet_san='' WHERE id=?i", $row["id"]);
 	}

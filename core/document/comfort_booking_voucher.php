@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__).'/private-documents.php';
 function cb_voucher_html($id, array $data, array $company) {
     $b=$data['booking'];$s=$data['selection'];$stay=$b['roomStays'][0];
     $html='<page backtop="10mm" backbottom="10mm" backleft="10mm" backright="10mm"><style>p { margin:0 0 2mm; } td, th { padding:1mm; }</style>';
@@ -30,6 +31,6 @@ function review_cb_voucher($type, $id, $for, array $data) {
     if ($type==='HTML') {echo $content;return;}
     require_once $directory.'/core/lib/html2PDF/html2pdf.class.php';
     $pdf=new HTML2PDF('P','A4','en',array(0,0,0,0),'UTF-8');$pdf->setDefaultFont('dejavusans');$pdf->WriteHTML($content);
-    if ($for==='email') {$file=$directory.'/temp/forms/putevka'.$id.'.pdf';$pdf->Output($file,'F');return $file;}
+    if ($for==='email') {$file=crm_document_path('forms','putevka'.$id.'.pdf');$pdf->Output($file,'F');return $file;}
     $pdf->Output('voucher-'.$id.'.pdf');
 }

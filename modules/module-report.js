@@ -1216,7 +1216,7 @@ function open_schet_san(){
 				for(var id in data['schet']){
 					var schet = data['schet'][id]['doc'];
 					if(schet)
-						window.open('temp/schet/' + schet, '_blank');
+						window.open('private-document.php?id=' + encodeURIComponent(data['schet'][id]['id']) + '&doc=' + encodeURIComponent(schet), '_blank', 'noopener');
 				}
 				if(data['no-schet']){
 					var html = 'Счета не добавлены: ' + data['no-schet'];

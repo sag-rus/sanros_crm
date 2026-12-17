@@ -1545,6 +1545,10 @@ function upload_document(id, type, file){
 		type: 'POST',
 		data: str,
 		success: function(html){
+			if ($.trim(html) === 'upload_failed') {
+				$('.atach-file-info').html("<div class='alert alert-danger'>Не удалось сохранить файл. Загрузите его ещё раз.</div>");
+				return;
+			}
 			remove_all_windows();
 			if(type == 'news'){
 				if(html == 1)

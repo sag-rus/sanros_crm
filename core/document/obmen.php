@@ -426,7 +426,7 @@ function review_obmen($connect, $type = "PDF", $id, $for = ""){
         //$pdf->setTestTdInOnePage(false);
 		$pdf->WriteHTML($content);
 		if($for == "email"){
-			$file = $directory."/temp/forms/putevka".$id.".pdf";
+			$file = crm_document_path('forms','putevka'.$id.".pdf");
 			$pdf->Output($file, "F");
 			return $file;
 		}else

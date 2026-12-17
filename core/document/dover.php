@@ -218,7 +218,7 @@ th{
 		$pdf = new HTML2PDF("H", "A4", "en", array(0, 0, 0, 0), "UTF-8");
 		$pdf->WriteHTML($content);
 		if($type_PDF == "email"){
-			$file = $directory."/temp/forms/dover".$id.".pdf";
+			$file = crm_document_path('forms','dover'.$id.".pdf");
 			$pdf->Output($file, "F");
 			return $file;
 		}else

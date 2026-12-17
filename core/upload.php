@@ -86,18 +86,28 @@ function upload_document(){
 }
 
 function upload_schet(){
-	include_once("functions.php");
-	$file = $_FILES["file"]["tmp_name"];
-	if($file){
-		$papka = "../temp/upload/";
-		$new_file = $papka.get_translit(str_replace(" ", "_", $_FILES["file"]["name"]));
-
-		if(is_uploaded_file($file)){
-			if(move_uploaded_file($file, $new_file))
-				return $new_file;
+	require_once __DIR__.'/functions.php';
+	require_once __DIR__.'/lib/Mysql.Class.php';
+	$session = $_COOKIE['session'] ?? null;
+	if (!is_string($session) || $session==='' || !crm_document_staff(connect_to_MySQL(),$session)) return 0;
+	$file = $_FILES['file']['tmp_name'] ?? '';
+	if (!is_uploaded_file($file)) return 0;
+	$name = get_translit(str_replace(' ', '_', basename($_FILES['file']['name'])));
+	if (!crm_document_valid_name($name) || strlen($name)>190) return 0;
+	foreach (($_SESSION['crm_document_uploads'] ?? []) as $old=>$entry) {
+		if (($entry['expires'] ?? 0) >= time()) continue;
+		if (preg_match('/^[a-f0-9]{48}$/D',$old)) {
+			$expired=crm_document_path('stage',$old);
+			if (is_file($expired) && !is_link($expired)) unlink($expired);
 		}
+		unset($_SESSION['crm_document_uploads'][$old]);
 	}
-	return 0;
+	$token=bin2hex(random_bytes(24));
+	$target=crm_document_path('stage',$token);
+	if (!move_uploaded_file($file,$target)) return 0;
+	chmod($target,0600);
+	$_SESSION['crm_document_uploads'][$token]=['name'=>$name,'expires'=>time()+3600];
+	return $token;
 }
 
 ?>
