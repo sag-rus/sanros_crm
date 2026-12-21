@@ -274,6 +274,11 @@ function show_filter_report($connect){
 						<label><input type="checkbox" class="source" value="comfortbooking" /> Comfort Booking</label>
 					</div>
 				</div>
+				<div class="form-group">
+					<div class="col-sm-offset-3 col-sm-9">
+						<label><input type="checkbox" id="travelline-confirmed" /> Бронь подтверждена TravelLine</label>
+					</div>
+				</div>
 			</div>
 			<div class="col-sm-3">
 				<div class="form-group">
@@ -380,6 +385,8 @@ function filter_do($connect){
 				$_POST["place_object"] = $arr[1];
 			elseif($arr[0] == "show_delete")
 				$_POST["show_delete"] = $arr[1];
+			elseif($arr[0] == "travelline_confirmed")
+				$_POST["travelline_confirmed"] = $arr[1];
 			elseif($arr[0] == "office")
 				$_POST["office"] = $arr[1];
 			elseif($arr[0] == "through_tour")
@@ -404,6 +411,7 @@ function filter_do($connect){
 	$status_san = $_POST["st_san"];
 	$status_agent = $_POST["st_agent"];
 	$source_filter = $_POST["source"];
+	$travellineConfirmedOnly = ($_POST['travelline_confirmed'] ?? '') === '1';
 	$id_tour = $_POST["id_tour"];
 	$type_filter = $_POST["type_filter"];
 	$show_delete = $_POST["show_delete"];
@@ -628,12 +636,18 @@ function filter_do($connect){
 		$zapros_for_mysql.= $zapros.")";
 	}
 
+	$travellineConfirmation = "EXISTS (SELECT 1 FROM booking tl WHERE tl.bid=reckoning.id
+		AND tl.confirm=1 AND TRIM(tl.id_travelline) NOT IN ('','0') AND COALESCE(tl.status,'')<>'cancelled')";
+	$travellineCondition = $travellineConfirmedOnly ? " AND ".$travellineConfirmation : "";
 	if($zapros_for_mysql)
 		$zapros_for_mysql = " WHERE ".$zapros_for_mysql;
-	$zapros_for_mysql = "SELECT id, rest, turist, agency, date, id_user, sum, id_obj, date_z, date_v, status, status_san, status_agent, active, website, guaranteed, `source`, promo_code, form_booking, reckoning.state_program AS state_program FROM reckoning " .$zapros_for_mysql." ORDER BY id";
+	elseif($travellineConfirmedOnly)
+		$zapros_for_mysql = " WHERE 1=1";
+	$reportFields = "id, rest, turist, agency, date, id_user, sum, id_obj, date_z, date_v, status, status_san, status_agent, active, website, guaranteed, `source`, promo_code, form_booking, reckoning.state_program AS state_program, ".$travellineConfirmation." AS travelline_confirmed";
+	$zapros_for_mysql = "SELECT ".$reportFields." FROM reckoning " .$zapros_for_mysql.$travellineCondition." ORDER BY id";
 
     if($id_schet){
-		$zapros_for_mysql = "SELECT id, rest, turist, agency, id_user, date, sum, id_obj, date_z, date_v, status, status_san, status_agent, active, website, guaranteed, source, promo_code, form_booking, reckoning.state_program AS state_program FROM reckoning WHERE (";
+		$zapros_for_mysql = "SELECT ".$reportFields." FROM reckoning WHERE (";
 		$id_schet = str_replace(".", "#", $id_schet);
 		$id_schet = str_replace(",", "#", $id_schet);
 		$id_schet = str_replace(" ", "#", $id_schet);
@@ -650,7 +664,7 @@ function filter_do($connect){
 				$zapros_for_mysql.= " reckoning.id=$reck ";
 			}
 		}
-		$zapros_for_mysql.= ")";
+		$zapros_for_mysql.= ")".$travellineCondition;
 	}
 	$data = $connect->getAll($zapros_for_mysql);
 	$priceToniaObjects = array();
@@ -770,6 +784,8 @@ function filter_do($connect){
 			$form_booking = $row["form_booking"];
 			if($website)
 				$object.= "<br />(<span style='text-decoration: underline;'>".$website."</span>)";
+			if($row['travelline_confirmed'])
+				$object.= "<br /><span class='label label-success'>Бронь подтверждена TravelLine</span>";
 			if($row["status_san"] == 0)
 				$status_san = "Нет";
 			elseif($row["status_san"] == 1)
