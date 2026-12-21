@@ -81,18 +81,20 @@ if ($mode === '--plan') {
 
 $requested = array_values(array_unique(array_map('intval', explode(',', $idList))));
 if (array_diff($requested, $ids)) throw new RuntimeException('Approved IDs no longer match current evidence; run --plan again');
-if (strcasecmp((string)$db->getOne("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='reckoning'"), 'InnoDB') !== 0) {
-    throw new RuntimeException('The application table does not support transactional rollback');
+$transactional = strcasecmp((string)$db->getOne("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='reckoning'"), 'InnoDB') === 0;
+if (!$transactional && count($requested) !== 1) {
+    throw new RuntimeException('For a non-transactional table, approve exactly one ID per run');
 }
-$db->query("START TRANSACTION");
+// On legacy installations apply a single conditional UPDATE, never a partial batch.
+if ($transactional) $db->query("START TRANSACTION");
 try {
     foreach ($requested as $id) {
         $db->query("UPDATE reckoning r SET r.source=?i WHERE ".$where, $direct, ...$plan[$id]);
         if ($db->affectedRows() !== 1) throw new RuntimeException('An approved application changed during backfill: '.$id);
     }
-    $db->query("COMMIT");
+    if ($transactional) $db->query("COMMIT");
 } catch (Throwable $err) {
-    $db->query("ROLLBACK");
+    if ($transactional) $db->query("ROLLBACK");
     throw $err;
 }
 echo json_encode(['restored_ids'=>$requested, 'from_source'=>19, 'to_source'=>$direct]), PHP_EOL;
