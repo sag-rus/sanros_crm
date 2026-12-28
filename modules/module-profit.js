@@ -25,6 +25,7 @@ function view_my_profit(){
 		data: str,
 		success: function(html){
 			$('#result').html(html);
+			if ($('#data #result').length) CrmReportExcel.attach($('#result'), 'Выполнение плана');
 		}
 	});
 	show_loader_element('#result');

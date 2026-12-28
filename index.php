@@ -1,5 +1,5 @@
 <?php
-	$version = "21-12-2026-3";
+	$version = "28-12-2026";
     $loader = require( __DIR__ . '/vendor/autoload.php');
     /*$payment = new \App\lib\payment\Sberbank\BookingPayment([
 
@@ -46,6 +46,7 @@
 	<script type="text/javascript" src="modules/module-chat.js?ver=<?php echo $version; ?>"></script>
 	<script type="text/javascript" src="modules/module-head.js?ver=<?php echo $version; ?>"></script>
 	<script type="text/javascript" src="modules/module-agency.js?ver=<?php echo $version; ?>"></script>
+	<script type="text/javascript" src="modules/report-excel.js?ver=<?php echo $version; ?>"></script>
 	<script type="text/javascript" src="modules/module-report.js?ver=<?php echo $version; ?>"></script>
 	<script type="text/javascript" src="modules/module-touroperator.js?ver=<?php echo $version; ?>"></script>
 	<script type="text/javascript" src="modules/module-profit.js?ver=<?php echo $version; ?>"></script>

@@ -79,7 +79,7 @@ function filter_do_update(){
 			if(code == '')
 				$('.btn-hide').attr('disabled', 'disabled');
 			else{
-				$('#filter_res').html(code);
+				CrmReportExcel.attach($('#filter_res').html(code), 'Заявки');
 				$('.btn-hide').removeAttr('disabled');
 			}
 			$("#tbl_filter").tablesorter({
@@ -220,7 +220,7 @@ function filter_do_report(type){
 				if(html == '')
 					$('.btn-hide').attr('disabled', 'disabled');
 				else{
-					$('#filter_res').html(html);
+					CrmReportExcel.attach($('#filter_res').html(html), 'Заявки');
 					$('.btn-hide').removeAttr('disabled');
 					$("#tbl_filter").tablesorter({
 						headers:{
@@ -260,7 +260,11 @@ function filter_report_agency(){
 		type: 'POST',
 		data: str,
 		success: function(html){
-			$('.result').html(html);
+			CrmReportExcel.attach($('.result').html(html), 'Агентства', [
+				stat === 'default' ? 'Дата' : 'Агентство', 'Всего заявок', 'Сумма всех заявок',
+				'Оплаченные', 'Сумма оплаченных', 'Неоплаченные', 'Сумма неоплаченных',
+				'Аннулированные', 'Сумма аннулированных'
+			]);
 		}
 	});
 	show_loader_element('.result');
@@ -301,7 +305,10 @@ function filter_do_by_object(){
 			if(html == '')
 				$('.result').html('Не найдено');
 			else{
-				$('.result').html(html);
+				CrmReportExcel.attach($('.result').html(html), 'Объекты', [
+					'Объект', 'Заявки', 'Изменение числа заявок, %', 'Сумма заявок', 'Изменение суммы заявок, %',
+					'Заезды', 'Изменение числа заездов, %', 'Сумма заездов', 'Изменение суммы заездов, %'
+				]);
 				$(".tbl-filter").tablesorter({
 					widgets: ['zebra']
 				});
@@ -331,7 +338,7 @@ function return_query_report(){
 		type: 'POST',
 		data: str,
 		success: function(html){
-			$('#panel').html(html);
+			CrmReportExcel.attach($('#panel').html(html), 'Ожидание возврата');
 		}
 	});
 }
@@ -395,7 +402,7 @@ function filter_payment(){
 			data: str,
 			success: function(html){
 				$('.btn-hide').show();
-				$('#filter_res').html(html);
+				CrmReportExcel.attach($('#filter_res').html(html), 'Платежи');
 				$(".tbl-filter").tablesorter({ widgets: ['zebra'] });
 			}
 		});
@@ -410,7 +417,7 @@ function filter_payment_update(){
 		type: 'POST',
 		data: str,
 		success: function(html){
-			$('#filter_res').html(html);
+			CrmReportExcel.attach($('#filter_res').html(html), 'Платежи');
 			$("#tbl_filter").tablesorter({ widgets: ['zebra'] });
 		}
 	});
@@ -445,7 +452,7 @@ function filter_payment_report_month(){
 			type: 'POST',
 			data: str,
 			success: function(html){
-				$('.payment-result').html(html);
+				CrmReportExcel.attach($('.payment-result').html(html), 'Платежи по месяцам');
 			}
 		});
 		show_loader_element('.payment-result');
@@ -495,7 +502,7 @@ function view_all_profit(){
 		type: 'POST',
 		data: str,
 		success: function(html){
-			$('#result').html(html);
+			CrmReportExcel.attach($('#result').html(html), 'План менеджеров');
 		}
 	});
 }
@@ -512,6 +519,7 @@ function calc_payment_to_san(){
 			data: str,
 			success: function(html){
 				show_modal(html);
+				CrmReportExcel.paymentSummary($('.modal').last());
 			}
 		});
 	}
@@ -539,6 +547,7 @@ function show_mass_action(type){
 		$('.modal tr').each(function(){
 			$(this).find('td:first').remove();
 		});
+		CrmReportExcel.registry($('.modal').last(), $('#tbl_filter'));
 	}else
 		alert('Выберите хотя бы одну заявку');
 }
@@ -572,6 +581,7 @@ function show_reckoning_registry(){
 
 	var html = '<div class="modal fade"><div class="modal-dialog modal-giant"><div class="modal-content"><div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Close"><i class="fa fa-times"></i></button><h4 class="modal-title">Реестр заявок</h4></div><div class="modal-body modal-body-content"><div class="table-responsive"><table class="table table-condensed table-hover"><tbody>' + rows + '</tbody></table></div></div></div></div></div>';
 	show_modal(html);
+	CrmReportExcel.registry($('.modal').last(), selected.first().closest('table'));
 }
 
 function update_mass_reckoning(all_id, type){
@@ -583,6 +593,7 @@ function update_mass_reckoning(all_id, type){
 		success: function(html){
 			if(html){
 				$('.modal-body-content').html(html);
+				$('.modal-header .crm-report-excel').remove();
 				$('.modal-footer').remove();
 			}else{
 				remove_all_windows();
@@ -662,7 +673,7 @@ function filter_bonus(){
 			type: 'POST',
 			data: str,
 			success: function(html){
-				$('#filter_res').html(html);
+				CrmReportExcel.attach($('#filter_res').html(html), 'Бонусы');
 			}
 		});
 		show_loader('filter_res');
@@ -681,7 +692,7 @@ function filter_bonus_report_month(){
 			type: 'POST',
 			data: str,
 			success: function(html){
-				$('#filter_res').html(html);
+				CrmReportExcel.attach($('#filter_res').html(html), 'Бонусы по месяцам');
 			}
 		});
 		show_loader('filter_res');
@@ -730,7 +741,7 @@ function filter_history(){
 			type: 'POST',
 			data: str,
 			success: function(html){
-				$('#filter_res').html(html);
+				CrmReportExcel.attach($('#filter_res').html(html), 'История по заявкам');
 				$("#tbl_filter").tablesorter({ widgets: ['zebra'] });
 			}
 		});
@@ -751,7 +762,7 @@ function filter_history_global(){
 			type: 'POST',
 			data: str,
 			success: function(html){
-				$('#filter_res').html(html);
+				CrmReportExcel.attach($('#filter_res').html(html), 'История общая');
 				$("#tbl_filter").tablesorter({ widgets: ['zebra'] });
 			}
 		});
@@ -784,7 +795,7 @@ function show_bid_module_agency(type){
 		type: 'POST',
 		data: str,
 		success: function(html){
-			$("#panel").html(html);
+			CrmReportExcel.attach($("#panel").html(html), 'Заявки агентств');
 		}
 	});
 }
@@ -827,6 +838,7 @@ function create_calendar_report(){
 				success: function(json){
 					callback(json['data']);
 					$('#itog').html(json['itog']);
+					CrmReportExcel.calendar($('#itog'), json.data);
 				}
 			});
 		},
@@ -843,7 +855,7 @@ function create_calendar_report(){
 				type: 'POST',
 				data: str,
 				success: function(html){
-					$('.result').html(html);
+					CrmReportExcel.attach($('.result').html(html), 'Заезды за день');
 				}
 			});
 		}
@@ -1295,7 +1307,7 @@ function filter_order_call_back_report(){
 			data: str,
 			success: function(html){
 				$('.btn-search').button('reset');
-				$('.result').html(html);
+				CrmReportExcel.attach($('.result').html(html), 'Заказы звонка', ['Турист', 'Сайт', 'Дата', 'Менеджер']);
 				$(".tbl-filter").tablesorter({
 					widgets: ['zebra']
 				});
@@ -1334,7 +1346,7 @@ function report_request_payment(){
 				html+= '<tr class="' +bgClass+ '"><td>' +request['bid']+ '</td><td>' +request['sum']+ '</td><td>' +type_pay+ '</td><td>' +request['date']+ '</td></tr>';
 			}
 			html+= '</table>';
-			$('#panel').html(html);
+			CrmReportExcel.attach($('#panel').html(html), 'Запросы оплат картой');
 		}
 	});
 }
@@ -1358,7 +1370,7 @@ function report_expected_cash_receipts(){
 				html+= '<tr class="success"><td colspan="2"></td><td>' +data[index]['sum']+ '</td><td></td></tr>';
 			}
 			html+= '</table>';
-			$('#panel').html(html);
+			CrmReportExcel.attach($('#panel').html(html), 'Ожидаемые поступления');
 		}
 	});
 }
@@ -1420,7 +1432,7 @@ function form_report_advertising(){
 					html+= '<tr><td width="30%">' +row['name']+ '</td><td width="10%">' +row['spend']+ '</td><td width="10%">' +row['count']+ '</td><td width="10%">' +row['count-work']+ '</td><td width="10%">' +row['count-pay']+ '</td><td width="10%">' +avg_reck+ '</td><td width="10%">' +row['reward']+ '</td><td width="10%">' +row['itog']+ '</td></tr>';
 				}
 				html+= '</table>';
-				$('#data').html(html);
+				CrmReportExcel.attach($('#data').html(html), 'Реклама');
 			}
 		});
 	}
@@ -1457,7 +1469,7 @@ function report_booking_module_cabinet(){
 				html+= '<tr><td width="15%">' +row['date']+ '</td><td width="25%">' +row['object']+ '</td><td width="20%">' +row['website']+ '</td><td width="20%">' +row['telephone']+ '</td><td width="20%">' +row['email']+ '</td></tr>';
 			}
 			html+= '</table>';
-			$('#report-html').html(html);
+			CrmReportExcel.attach($('#report-html').html(html), 'Модуль бронирования');
 		}
 	});
 }
@@ -1495,7 +1507,7 @@ function report_booking_request_module_cabinet(){
 				html+= '<tr><td width="10%">' +row['date']+ '</td><td width="30%">' +row['object']+ '</td><td width="10%">' +row['arrival']+ '</td><td width="10%">' +row['sum']+ '</td><td width="30%">' +row['status']+ '</td></tr>';
 			}
 			html+= '</table>';
-			$('#report-html').html(html);
+			CrmReportExcel.attach($('#report-html').html(html), 'Заявки с модуля бронирования');
 		}
 	});
 }
@@ -1535,6 +1547,7 @@ function report_comparison_object(){
 			}
 			html+= '</div>';
 			$('#report-html').html(html);
+			CrmReportExcel.comparison($('#report-html'));
 			setTimeout('$(".btn-comparison-module .badge").remove()',3000);
 		}
 	});
