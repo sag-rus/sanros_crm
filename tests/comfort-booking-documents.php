@@ -18,6 +18,12 @@ foreach(['contract','old_contract','schet'] as $form){
     docCheck(strpos($source,'cb_doc_hotel_html($cbDocument)')!==false && strpos($source,'cb_doc_room_note($note)')!==false,'hotel and note in '.$form);
 }
 $html=cb_voucher_html(999,$data,['Компания'=>'Тест']);
+docCheck(strpos($html,'Терентьева О.Б.')!==false && strpos($html,'<img')===false,'manual signature with stamp switched off');
+$signed=cb_voucher_html(999,$data,['Компания'=>'Тест'],true);
+docCheck(substr_count($signed,'images/pechat/pechat1new.jpg?v=2')===1 && strpos($signed,'Генеральный директор')!==false,'same signature image as the contract');
+docCheck(strpos($signed,'Терентьева О.Б.')>strpos($signed,'Заказчик:') && strpos($signed,'Терентьева О.Б.')<strpos($signed,'</nobreak>'),'signer at end with stamp');
+$print=cb_voucher_html(999,$data,['Компания'=>'Тест'],true,true);
+docCheck(strpos($print,dirname(__DIR__).'/images/pechat/pechat1new.jpg"')!==false && strpos($print,'?v=2')===false,'local image path for PDF and email');
 docCheck(strpos($html,'Осталось получить от клиента')!==false&&strpos($html,'1000.00 RUB')!==false&&strpos($html,'Оплата при заезде')===false,'voucher uses live customer payment balance');
 foreach(['ВАУЧЕР','Гостевой дом Пример &amp; море','г. Сочи, ул. Морская, д. 5','TL-fixture','15.12.2026','17.12.2026','02.01.1980','03.02.2020','I-ТЕСТ №000000','Тестовый орган','1111 111111','0000 000000'] as $text)docCheck(strpos($html,$text)!==false,'Missing '.$text);
 docCheck(strpos($html,'<test>')===false&&strpos($html,'&lt;test&gt;')!==false,'HTML escaping');
