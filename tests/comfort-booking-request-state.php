@@ -2,7 +2,7 @@
 require __DIR__.'/../core/comfort-booking-request-state.php';
 set_error_handler(function($severity,$message){throw new ErrorException($message,0,$severity);});
 $n=0;function check($v,$m){global $n;if(!$v)throw new RuntimeException($m);$n++;}
-function rejects($f,$m){$thrown=false;try{$f();}catch(RuntimeException $e){$thrown=true;}check($thrown,$m);}
+function rejects($f,$m){$thrown=false;try{$f();}catch(RuntimeException | DomainException $e){$thrown=true;}check($thrown,$m);}
 $d=['booking'=>['number'=>'fixture','hotelId'=>'101','status'=>'new','echoToken'=>'new-token','arrivalDate'=>'2026-12-14','departureDate'=>'2026-12-17',
  'roomStays'=>[['adults'=>1,'children'=>1,'total'=>['amountAfterTaxes'=>'4500.00'],'guests'=>[
  ['lastName'=>'Existing','firstName'=>'Adult'],['lastName'=>'New','firstName'=>'Child','isChild'=>true,'age'=>7]]]]],
@@ -44,6 +44,25 @@ check((int)$p->query('SELECT COUNT(*) FROM klient')->fetchColumn()===2&&(int)$p-
 $p->exec('UPDATE position_reck SET reward=0');
 check(cbr_sync_request($p,100,$d)['changed'],'commission alone is repaired');
 check((float)$p->query('SELECT reward FROM position_reck')->fetchColumn()===12.0,'commission restored without price change');
+// The room note belongs only to the CRM position, including after a channel sync.
+$p->exec('ALTER TABLE position_reck ADD COLUMN note TEXT');
+$p->exec("UPDATE position_reck SET note='Стоимость номера за весь период'");
+$p->exec('ALTER TABLE reckoning ADD COLUMN id_user INT DEFAULT 7');
+$p->exec('ALTER TABLE reckoning ADD COLUMN type INT DEFAULT 0');
+$p->exec("ALTER TABLE reckoning ADD COLUMN cb_submission_key TEXT DEFAULT 'fixture'");
+$editor=['id'=>7,'rights'=>3];$custom="Номер + питание & SPA\nДва гостя";
+$edit=['positionId'=>20,'revision'=>hash('sha256','Стоимость номера за весь период'),'note'=>$custom,'sum'=>1,'ratePlan'=>0];
+foreach([['positionId'=>21],['revision'=>'stale'],['note'=>'<img>'],['note'=>null]] as $bad){
+    rejects(function()use($p,$editor,$edit,$bad){cbr_save_position_note($p,100,$editor,$bad+$edit);},'reject bad note update');
+}
+rejects(function()use($p,$edit){cbr_save_position_note($p,100,['id'=>8,'rights'=>3],$edit);},'wrong owner');
+check(cbr_save_position_note($p,100,$editor,$edit)===$custom,'save manager note');
+rejects(function()use($p,$editor,$edit){cbr_save_position_note($p,100,$editor,$edit);},'stale revision');
+$p->exec("UPDATE position_reck SET reward=0");
+check(cbr_sync_request($p,100,$d)['changed'],'re-sync after note edit');
+$row=$p->query('SELECT * FROM position_reck')->fetch(PDO::FETCH_ASSOC);
+check($row['note']===$custom && $row['sum']==='4500.00' && $row['ratePlan']==='303','sync retains note and commercial fields');
+check(cbr_save_position_note($p,100,$editor,['positionId'=>20,'revision'=>hash('sha256',$custom),'note'=>''])==='','clear note');
 // A lost request update after a successful position update recovers without duplicate children.
 $p->exec("UPDATE reckoning SET rest='1',number_turist=1");check(cbr_sync_request($p,100,$d)['changed'],'partial legacy write recovered');
 check((int)$p->query('SELECT COUNT(*) FROM klient')->fetchColumn()===2,'recovery reuses created guest');
@@ -74,7 +93,7 @@ $x=$d;$x['booking']['hotelId']='999';rejects(function()use($p,$x){cbr_sync_reque
 $x=$d;$x['booking']['departureDate']='2026-02-30';rejects(function()use($p,$x){cbr_sync_request($p,100,$x);},'invalid dates rejected');
 $x=$d;$x['booking']['roomStays'][0]['adults']=2;rejects(function()use($p,$x){cbr_sync_request($p,100,$x);},'incomplete guests rejected');
 $x=$d;$x['booking']['roomStays'][]=$x['booking']['roomStays'][0];rejects(function()use($p,$x){cbr_sync_request($p,100,$x);},'unexpected multiple stays rejected');
-$p->exec("INSERT INTO position_reck VALUES(21,100,0,'','100.00',1,3,1,'2026-12-14',1,9,0)");rejects(function()use($p,$d){cbr_sync_request($p,100,$d);},'manual extra service preserved and flagged');
+$p->exec("INSERT INTO position_reck VALUES(21,100,0,'','100.00',1,3,1,'2026-12-14',1,9,0,NULL)");rejects(function()use($p,$d){cbr_sync_request($p,100,$d);},'manual extra service preserved and flagged');
 check((int)$p->query('SELECT COUNT(*) FROM position_reck')->fetchColumn()===2,'no deletion of extra service');
 require __DIR__.'/../core/status.php';
 require __DIR__.'/../core/reckoning.php';

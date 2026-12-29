@@ -20,6 +20,11 @@ try {
     $q=$p->prepare('SELECT id,id_user,active,id_obj,date_z,date_v,turist,type FROM reckoning WHERE id=?');$q->execute([$id]);$request=$q->fetch(PDO::FETCH_ASSOC);
     if(!cbr_scope($user,$request,$action!=='detail'))throw new RuntimeException('Права на заявку изменились. Обновите страницу.');
     if($action!=='detail' && (int)$request['type']!==0)throw new RuntimeException('Неподдерживаемый тип заявки.');
+    if($action==='position-note'){
+        $note=cbr_save_position_note($p,$id,$user,$_POST);
+        echo json_encode(['success'=>true,'note'=>$note,'revision'=>hash('sha256',$note)],JSON_UNESCAPED_UNICODE);
+        return;
+    }
     $payments=cb_customer_payments($p,$id);$paid=number_format(max(0,(float)$payments['paid']),2,'.','');
     $input=json_decode((string)($_POST['input']??'{}'),true);if(!is_array($input))throw new RuntimeException('Некорректные данные.');
     $input['hotelId']=(int)$request['id_obj'];

@@ -88,6 +88,35 @@ function cbr_sync_request(PDO $p,$id,array $data) {
     $q=$p->prepare('UPDATE reckoning SET date_z=?,date_v=?,sum=?,number_turist=?,rest=?,status=CASE WHEN status=? THEN ? ELSE status END WHERE id=?');$q->execute([$target['date_z'],$target['date_v'],$target['sum'],$target['number_turist'],$target['rest'],$r['status'],$target['status'],$id]);
     return ['status'=>$target['status'],'changed'=>true];
 }
+// Called with the request lock held. This local edit must never trigger a channel operation.
+function cbr_save_position_note(PDO $p,$id,array $user,array $post) {
+    $q=$p->prepare('SELECT id,id_user,active,type,id_obj,cb_submission_key,status,status_san FROM reckoning WHERE id=?');
+    $q->execute([$id]);$r=$q->fetch(PDO::FETCH_ASSOC);
+    if(!cbr_scope($user,$r,true) || !in_array((int)$r['active'],[0,1],true) || (int)$r['type']!==0)
+        throw new DomainException('Нет доступа к редактированию позиции.');
+    if(empty($r['cb_submission_key'])){
+        $objects=cb_objects([$r],$failed);
+        if($failed || !isset($objects[(int)$id]))throw new DomainException('Не удалось подтвердить объект Comfort Booking.');
+    }
+    $position=filter_var($post['positionId']??null,FILTER_VALIDATE_INT);
+    $note=$post['note']??null;
+    if(!$position || !is_string($note) || !preg_match('/\A[^<>\x00-\x08\x0b\x0c\x0e-\x1f\x{10000}-\x{10ffff}]*\z/u',$note))
+        throw new DomainException('Введите примечание обычным текстом без HTML и эмодзи.');
+    $note=trim(str_replace(["\r\n","\r"],"\n",$note));
+    $q=$p->prepare('SELECT note FROM position_reck WHERE id=? AND schet=? AND id_room>0 AND COALESCE(id_service,0)=0');
+    $q->execute([$position,$id]);$row=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$row || !is_string($post['revision']??null) || !hash_equals(hash('sha256',(string)$row['note']),$post['revision']))
+        throw new DomainException('Позиция изменилась. Обновите заявку и повторите редактирование.');
+    if((string)$row['note']===$note)return $note;
+    $q=$p->prepare("UPDATE position_reck SET note=? WHERE id=? AND schet=? AND id_room>0 AND COALESCE(id_service,0)=0 AND COALESCE(note,'')=?");
+    $q->execute([$note,$position,$id,(string)$row['note']]);
+    if($q->rowCount()!==1)throw new DomainException('Позиция изменилась. Обновите заявку.');
+    $now=new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow'));
+    $q=$p->prepare('INSERT INTO history_schet (date,time,id_schet,id_user,new_status,new_status_san,note) VALUES (?,?,?,?,?,?,?)');
+    $q->execute([$now->format('Y-m-d'),$now->format('H:i:s'),$id,$user['id'],$r['status'],$r['status_san'],
+        'Изменено примечание к номеру Comfort Booking. Было: '.cb_doc_escape($row['note'])]);
+    return $note;
+}
 function cbr_document_data($connect,$id) {
     global $session_login,$id_rights;
     static $checked=[];
@@ -98,7 +127,7 @@ function cbr_document_data($connect,$id) {
     cbr_lock($p,$id);
     // Keep the lock through document rendering, preventing a concurrent CRM modification.
     register_shutdown_function(function()use($p,$id){cbr_unlock($p,$id);});
-    $data=cbr_request(['action'=>'detail','requestId'=>(int)$id,'actor'=>(int)$session_login,'actorRights'=>(int)$id_rights]);
+    $data=cbr_request(['action'=>'detail','documentHotel'=>true,'requestId'=>(int)$id,'actor'=>(int)$session_login,'actorRights'=>(int)$id_rights]);
     if(!empty($data['isDraft']) && ($data['booking']['status']??'')==='draft_closed')throw new RuntimeException('Предварительная заявка закрыта.');
     if(!cbr_documents_ready($data))throw new RuntimeException('Документы доступны после подтверждения текущего создания или изменения брони TravelLine.');
     cbr_sync_request($p,$id,$data);

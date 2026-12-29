@@ -62,8 +62,8 @@ function review_contract($connect, $type, $id){
 	$object = get_object($connect, $id_obj, "full_and_place");
 	$room = get_room($connect, $id_room, "full");
         if($cbDocument){
-            $object=htmlspecialchars($cbDocument['hotel']['name'],ENT_QUOTES,'UTF-8');
-            $room=htmlspecialchars($cbDocument['selection']['room'],ENT_QUOTES,'UTF-8');
+            $object=cb_doc_hotel_html($cbDocument);
+            $room=cb_doc_escape($cbDocument['selection']['room']);
         }
 	$bonus_str = "";
 	$prepay_str = "";
@@ -147,8 +147,8 @@ function review_contract($connect, $type, $id){
 		else
 			$room = $connect->getOne("SELECT name FROM service_schet WHERE id=?i", $row["id_service"]);
         if($cbDocument){
-            $object=htmlspecialchars($cbDocument['hotel']['name'],ENT_QUOTES,'UTF-8');
-            $room=htmlspecialchars($cbDocument['selection']['room'],ENT_QUOTES,'UTF-8');
+            $room=cb_doc_escape($cbDocument['selection']['room']);
+            $note=cb_doc_room_note($note);
         }
 		if($days > $max_days){
 			$max_days = $days;

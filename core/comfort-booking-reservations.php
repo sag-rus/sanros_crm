@@ -13,7 +13,7 @@ function cbr_scope($user,$request,$write=false) {
 function cbr_allowed($user,$request,$action,$csrf,$expected) {
     if(!cbr_scope($user,$request,$action!=='detail'))return false;
     if($action==='detail')return true;
-    return in_array($action,['hotels','offers','prepare','commit'],true)&&is_string($expected)&&strlen($expected)===64&&hash_equals($expected,(string)$csrf);
+    return in_array($action,['hotels','offers','prepare','commit','position-note'],true)&&is_string($expected)&&strlen($expected)===64&&hash_equals($expected,(string)$csrf);
 }
 function cbr_request(array $payload) {
     $secret=trim((string)@file_get_contents('/etc/sanata/comfort-booking-moderation-token'));

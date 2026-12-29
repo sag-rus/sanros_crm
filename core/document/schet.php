@@ -144,8 +144,9 @@ function review_schet($connect, $type = "PDF", $id, $for = ""){
 			$object = get_object($connect, $connect->getOne("SELECT id_obj FROM room WHERE id=?i", $id_room), "type");
 		$room = get_room($connect, $id_room, "full");
         if($cbDocument){
-            $object=htmlspecialchars($cbDocument['hotel']['name'],ENT_QUOTES,'UTF-8');
-            $room=htmlspecialchars($cbDocument['selection']['room'],ENT_QUOTES,'UTF-8');
+            $object=cb_doc_hotel_html($cbDocument);
+            $room=cb_doc_escape($cbDocument['selection']['room']);
+            $note=cb_doc_room_note($note);
         }
 		$index++;
 		$sum2 = calculate_position($sum, $number, $type_price, $days);
@@ -156,7 +157,7 @@ function review_schet($connect, $type = "PDF", $id, $for = ""){
 		}
 		$table.= "<tr><td width='20' align='center'>".$index."</td>";
 		if($id_room != 0)
-			$table.= "<td width='350' style='max-width: 30%;'>".$object." c ".$date_z." по ".$date_v." (".$days." дн., ".$room.") ".$note."</td>";
+			$table.= "<td width='350' style='max-width: 30%;'>".$object.($cbDocument ? "<br />С " : " c ").$date_z." по ".$date_v." (".$days." дн., ".$room.") ".$note."</td>";
 		else
 			$table.= "<td width='350' style='max-width: 30%;'>".$connect->getOne("SELECT name FROM service_schet WHERE id=?i", $id_service)." ".$note."</td>";
 		$table.= "<td width='40' align='center'>шт</td>";

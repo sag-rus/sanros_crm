@@ -1652,6 +1652,12 @@ function show_schet_klient($connect){
 	$cbObject=$cbObjects[(int)$id]??null;
 	$isCbBooking=(bool)$cbObject || !empty($row['cb_submission_key']);
 	if($cbObject)$object=cb_object_html($cbObject);
+    $canEditCbNote=false;
+    if($isCbBooking && (int)$reck_type===0 && in_array((int)$active,[0,1],true)){
+        require_once __DIR__.'/comfort-booking-reservations.php';
+        $canEditCbNote=cbr_scope(['id'=>$session_login,'rights'=>$id_rights],$row,true);
+        if($canEditCbNote && empty($_SESSION['cbr_csrf']))$_SESSION['cbr_csrf']=bin2hex(random_bytes(32));
+    }
 	$cbRooms=[];if($cbObject){try{$cbRooms=cbm_request(['action'=>'object-rooms','hotelId'=>(int)$cbObject['hotelId']])['rooms'];}catch(Throwable $e){}}
 	$reason_delete = $row["reason_delete"];
 	$doc_schet_san = $row["doc_schet_san"];
@@ -1948,8 +1954,14 @@ function show_schet_klient($connect){
 	$data = $connect->getAll("SELECT id, id_room, id_service, number, sum, note, type, days, DATE_FORMAT(date_z, '%d.%m.%Y') as date_z, add_one_day, reward, ratePlan FROM position_reck WHERE schet=?i", $id);
 	foreach($data as $row){
 		$id_pos = $row["id"];
-		if($isCbBooking)
-			$button = "";
+		if($isCbBooking){
+            $button = "";
+            if($canEditCbNote && !empty($row['id_room']) && empty($row['id_service'])){
+                $button='<button type="button" class="btn btn-default btn-xs" title="Изменить примечание к номеру" aria-label="Изменить примечание к номеру" '
+                    .'data-csrf="'.$_SESSION['cbr_csrf'].'" data-revision="'.hash('sha256',(string)$row['note']).'" '
+                    .'onclick="cbEditRoomNote(this,'.(int)$id.','.(int)$id_pos.')"><i class="fa fa-pencil"></i></button>';
+            }
+        }
 		elseif($check_quota == 1 AND $row["ratePlan"] > 0)
 			$button = "<button type='button' class='btn btn-default btn-xs' onclick='edit_position_reck(\"".$id_pos."\", \"".$id."\")'>&nbsp;<i class='fa fa-pencil'></i>&nbsp;</button>";
 		elseif($active == 0 OR $active == 1)
@@ -1974,7 +1986,7 @@ function show_schet_klient($connect){
 			$add_one_day = "Дни";
 		$zaezd = $row["date_z"];
 		$number = $row["number"];
-		$note = $row["note"];
+		$note = $isCbBooking ? htmlspecialchars((string)$row['note'],ENT_QUOTES,'UTF-8') : $row['note'];
 		$type_price = $row["type"];
 		if($type_price == 1)
 			$type_price = "За чел/сутки";

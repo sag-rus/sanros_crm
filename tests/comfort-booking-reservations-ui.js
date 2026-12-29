@@ -158,5 +158,18 @@ function ok(v,m){assert(v,m);checks++;}
  ok(calls.filter(x=>x.action==='prepare').slice(-1)[0].operation==='draft-close','closing inquiry uses local operation');
  draftMode=false;newWorkflow=true;click('Открыть / обновить');await wait();
  ok(!$('button').filter(function(){return $(this).text()==='Отменить без штрафа';}).length,'new actual booking hides waiver even with stale admin capability');
+ const row=$('<table><tr><td>Стоимость номера за весь период</td><td><button data-revision="v1" data-csrf="test"></button></td></tr></table>').appendTo('body');
+ const pencil=row.find('button'), cell=row.find('td').first();
+ w.show_modal=function(modal){$('.modal').remove();$('body').append(modal);};
+ $.fn.modal=function(){this.remove();};
+ let posted;
+ $.ajax=function(options){ posted=options.data;return $.Deferred().resolve({success:true,note:posted.note,revision:'v2'}); };
+ w.cbEditRoomNote(pencil[0],100,20);
+ ok($('#cb-room-note').val()===cell.text(),'opens current note');
+ $('#cb-room-note').val('Тариф + SPA & питание');$('.modal .btn-success').click();
+ ok(posted.action==='position-note' && posted.positionId===20 && posted.requestId===100 && posted.csrf==='test' && !posted.operation && !posted.sum,'local note action only');
+ ok(cell.text()==='Тариф + SPA & питание' && pencil.attr('data-revision')==='v2','note updated on screen');
+ w.cbEditRoomNote(pencil[0],100,20);$('#cb-room-note').val('');$('.modal .btn-success').click();
+ ok(posted.revision==='v2' && cell.text()==='','clear the saved note');
  dom.window.close();console.log(checks+' UI checks passed');
 })().catch(e=>{dom.window.close();console.error(e);process.exitCode=1;});

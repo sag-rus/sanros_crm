@@ -8,9 +8,18 @@ $data=['booking'=>['number'=>'fixture','arrivalDate'=>'2026-12-15','departureDat
 'documents'=>['customer'=>['birthDate'=>'1980-01-02','passport'=>'0000 000000','passportIssuedBy'=>'Тестовый орган','passportIssueDate'=>'2020-02-03','birthCertificate'=>'FORBIDDEN-CUSTOMER-CERT'],
 'guests'=>[['birthDate'=>'1980-01-02','passport'=>'1111 111111','passportIssuedBy'=>'Орган <test>','passportIssueDate'=>'2020-02-03'],['birthDate'=>'2019-01-02','birthCertificate'=>'I-ТЕСТ №000000']]]];
 $data['crmPaymentSummary']=['received'=>'600.00','refunded'=>'0.00','remaining'=>'1000.00','overpaid'=>'0.00'];
+$data['hotel']=['typeName'=>'Гостевой дом','name'=>'Пример & море','address'=>'г. Сочи, ул. Морская, д. 5'];
+docCheck(cb_doc_hotel_html($data)==='Гостевой дом Пример &amp; море<br />Адрес: г. Сочи, ул. Морская, д. 5','contract and invoice hotel');
+docCheck(cb_doc_hotel_html(['hotel'=>['name'=>'ОТЕЛЬ Пример','typeName'=>'Отель']])==='ОТЕЛЬ Пример','no duplicate type or blank address');
+docCheck(cb_doc_hotel_html(['hotel'=>['name'=>'Пример']])==='Пример','legacy response');
+docCheck(cb_doc_room_note('')==='' && cb_doc_room_note('Тариф + питание & SPA')==='Тариф + питание &amp; SPA','custom and cleared note');
+foreach(['contract','old_contract','schet'] as $form){
+    $source=file_get_contents(__DIR__.'/../core/document/'.$form.'.php');
+    docCheck(strpos($source,'cb_doc_hotel_html($cbDocument)')!==false && strpos($source,'cb_doc_room_note($note)')!==false,'hotel and note in '.$form);
+}
 $html=cb_voucher_html(999,$data,['Компания'=>'Тест']);
 docCheck(strpos($html,'Осталось получить от клиента')!==false&&strpos($html,'1000.00 RUB')!==false&&strpos($html,'Оплата при заезде')===false,'voucher uses live customer payment balance');
-foreach(['ВАУЧЕР','TL-fixture','15.12.2026','17.12.2026','02.01.1980','03.02.2020','I-ТЕСТ №000000','Тестовый орган','1111 111111','0000 000000'] as $text)docCheck(strpos($html,$text)!==false,'Missing '.$text);
+foreach(['ВАУЧЕР','Гостевой дом Пример &amp; море','г. Сочи, ул. Морская, д. 5','TL-fixture','15.12.2026','17.12.2026','02.01.1980','03.02.2020','I-ТЕСТ №000000','Тестовый орган','1111 111111','0000 000000'] as $text)docCheck(strpos($html,$text)!==false,'Missing '.$text);
 docCheck(strpos($html,'<test>')===false&&strpos($html,'&lt;test&gt;')!==false,'HTML escaping');
 docCheck(strpos($html,'FORBIDDEN-CUSTOMER-CERT')===false,'no certificate for customer');
 $payer=cb_doc_payer($data,['type'=>1,'passport'=>'STALE','name'=>'OLD']);docCheck($payer['passport']==='0000 000000'&&$payer['name']==='Тестовый Имя Заказчик','website customer overrides stale payer in memory');

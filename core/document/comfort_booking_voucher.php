@@ -5,7 +5,10 @@ function cb_voucher_html($id, array $data, array $company) {
     $html='<page backtop="10mm" backbottom="10mm" backleft="10mm" backright="10mm"><style>p { margin:0 0 2mm; } td, th { padding:1mm; }</style>';
     $html.='<h2 style="text-align:center">ВАУЧЕР № '.(int)$id.'</h2>';
     foreach ($company as $label=>$value) if ($value!=='') $html.='<p>'.cb_doc_escape($label).': '.cb_doc_escape($value).'</p>';
-    $lines=['Объект'=>$data['hotel']['name']??'', 'Номер брони на сайте'=>$b['number'], 'Номер TravelLine'=>$data['externalNumber'],
+    $lines=['Объект'=>cb_doc_hotel_name($data['hotel']??[])];
+    $address=trim((string)($data['hotel']['address']??''));
+    if($address!=='')$lines['Адрес']=$address;
+    $lines+=['Номер брони на сайте'=>$b['number'], 'Номер TravelLine'=>$data['externalNumber'],
         'Заезд'=>cb_doc_date($b['arrivalDate']).' '.($b['arrivalTime']??''),'Выезд'=>cb_doc_date($b['departureDate']).' '.($b['departureTime']??''),
         'Номер'=>$s['room'],'Тариф'=>$s['rate'],'Взрослые'=>$stay['adults'],'Дети'=>$stay['children'],
         'Стоимость'=>$stay['total']['amountAfterTaxes'].' '.$b['currencyCode']];

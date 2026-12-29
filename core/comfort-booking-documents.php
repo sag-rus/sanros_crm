@@ -1,6 +1,20 @@
 <?php
 // Read-only projection of website booking documents. Never writes to klient/payer.
 function cb_doc_escape($value) { return htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8'); }
+function cb_doc_hotel_name(array $hotel) {
+    $type=trim((string)($hotel['typeName']??''));
+    $name=trim((string)($hotel['name']??''));
+    if($type==='' || preg_match('/^'.preg_quote($type,'/').'(?:\s|[«"]|$)/iu',$name))return $name;
+    return trim($type.' '.$name);
+}
+function cb_doc_hotel_html(array $data) {
+    $hotel=$data['hotel']??[];
+    $address=trim((string)($hotel['address']??''));
+    return cb_doc_escape(cb_doc_hotel_name($hotel)).($address===''?'':'<br />Адрес: '.cb_doc_escape($address));
+}
+function cb_doc_room_note($value) {
+    return nl2br(cb_doc_escape($value));
+}
 function cb_doc_date($value) {
     return preg_match('/^\d{4}-\d{2}-\d{2}$/D',(string)$value) ? implode('.',array_reverse(explode('-',$value))) : '';
 }

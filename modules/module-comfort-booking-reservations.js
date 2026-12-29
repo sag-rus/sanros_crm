@@ -20,6 +20,39 @@
     function displayDate(value) {
         return date(value) ? value.split('-').reverse().join('.') : '—';
     }
+    w.cbEditRoomNote = function (trigger, requestId, positionId) {
+        var pencil = $(trigger), cell = pencil.closest('td').prev('td');
+        var modal = $('<div class="modal fade model-reconing" role="dialog" aria-labelledby="cb-note-title">' +
+            '<div class="modal-dialog"><div class="modal-content">' +
+            '<div class="modal-header"><h4 class="modal-title" id="cb-note-title">Изменить примечание к номеру</h4></div>' +
+            '<div class="modal-body"><label for="cb-room-note">Примечание</label>' +
+            '<textarea id="cb-room-note" rows="4" class="form-control"></textarea>' +
+            '<p class="help-block">Текст попадёт в счёт и договор. Чтобы убрать его, очистите поле.</p>' +
+            '<div class="text-danger" role="alert"></div></div>' +
+            '<div class="modal-footer"><button type="button" class="btn btn-success">Сохранить</button> ' +
+            '<button type="button" class="btn btn-default" data-dismiss="modal">Отмена</button></div>' +
+            '</div></div></div>');
+        var field = modal.find('textarea').val(cell.text()), message = modal.find('[role="alert"]');
+        modal.find('.btn-success').on('click', function () {
+            modal.find('button,textarea').prop('disabled', true);
+            message.empty();
+            $.ajax({url: 'comfort_booking_reservations.php', type: 'POST', dataType: 'json', timeout: 50000,
+                data: {action: 'position-note', requestId: requestId, positionId: positionId,
+                    csrf: pencil.attr('data-csrf'), revision: pencil.attr('data-revision'), note: field.val()}
+            }).done(function (r) {
+                if (!r.success) { message.text(r.error || 'Не удалось сохранить примечание.'); return; }
+                cell.text(r.note);
+                pencil.attr('data-revision', r.revision);
+                modal.modal('hide');
+            }).fail(function (xhr) {
+                var response = xhr.responseJSON;
+                if (!response) { try { response = JSON.parse(xhr.responseText); } catch (ignored) {} }
+                message.text(response && response.error || 'Не удалось сохранить примечание. Обновите заявку.');
+            }).always(function () { modal.find('button,textarea').prop('disabled', false); });
+        });
+        modal.on('shown.bs.modal', function () { field.focus(); });
+        show_modal(modal);
+    };
     w.cbBookingMount = function (requestId, autoOpen) {
         if (poll) { clearTimeout(poll); poll = null; }
         var box = $('<section class="panel panel-default" style="margin-top:15px"></section>');
