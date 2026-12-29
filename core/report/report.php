@@ -1124,6 +1124,7 @@ function plan_report($connect){
 }
 
 function view_all_profit($connect){
+	require_once __DIR__.'/comfort-booking.php';
 	$year_month = $_POST["month"];
 	$arr = explode("-", $year_month);
 	if(!isset($arr[1]))
@@ -1160,7 +1161,7 @@ function view_all_profit($connect){
 			$reward = 0;
 			$reward_reg = 0;
 			$all_plan+= $plan;
-			$data = $connect->getAll("SELECT reckoning.id, reckoning.date, reckoning.date_z, region.man_reward_scheme AS man_reward_scheme FROM reckoning INNER JOIN object ON object.id=reckoning.id_obj LEFT OUTER JOIN region ON region.id = object.id_reg WHERE reckoning.id_user=?i AND reckoning.status=5 AND reckoning.date_z >= ?s AND reckoning.date_z <= ?s", $id_man, $date_start_month, $date_end_month);
+			$data = report_plan_rows($connect,$id_man,$date_start_month,$date_end_month,false);
 			foreach($data as $reck_row){
 				$id = $reck_row["id"];
 				$reward_schet = get_reward_schet($connect, $id);
@@ -1319,10 +1320,15 @@ function filter_calendar($connect){
 
 function find_reckoning_calendar($connect){
 	$date = $_POST["date"];
-	$object = $_POST["object"];
-	if($object)
-		$object = " AND id_obj=$object";
-	$data = $connect->getAll("SELECT id, status, id_obj, sum, rest, id_user, agency, turist FROM reckoning WHERE date_z=?s AND (status=5 OR status=4 OR status=3) ORDER BY status DESC, id_obj".$object, $date);
+	require_once __DIR__.'/comfort-booking.php';
+	$object = (int)$_POST["object"];
+	$html = "";
+	$data = $connect->getAll("SELECT r.id,r.status,r.id_obj,r.sum,r.rest,r.id_user,r.agency,r.turist,
+		COALESCE(r.cb_submission_key,'')<>'' AS cb_request,o.id AS local_object_id,o.name AS object_name
+		FROM reckoning r LEFT JOIN object o ON o.id=r.id_obj
+		WHERE r.date_z=?s AND r.status IN (5,4,3) AND (?i=0 OR r.id_obj=?i)
+		ORDER BY r.status DESC,r.id_obj", $date,$object,$object);
+	$cbObjects=cb_report_objects($data);
 	foreach($data as $row){
 		$rest = "";
 		$status = "";
@@ -1335,7 +1341,8 @@ function find_reckoning_calendar($connect){
 		}
 		if($row["status"] == 3)
 			$status = " (неоплачен) ".$connect->getOne("SELECT name FROM users WHERE id=?i", $row["id_user"]);
-		$object = get_object($connect, $row["id_obj"]);
+		$id_schet = $row['id'];
+		$object = isset($cbObjects[$id_schet]) ? cb_object_html($cbObjects[$id_schet]) : $row['object_name'];
 		$array = explode(",", $row["rest"]);
 		foreach($array as $turist){
 			if($turist){
@@ -1443,22 +1450,24 @@ function filter_history($connect){
 	$date2 = $_POST["date_2"];
 	$ar_status = get_status_array($connect, "status");
 	$ar_status_san = get_status_array($connect, "status_san");
-	if($date2){
-		$zapros_for_mysql = "date>='".$date1."' AND date<='".$date2."'";
-	}else
-		$zapros_for_mysql = "date='".$date1."'";
-	$data = $connect->getAll("SELECT id, DATE_FORMAT(date, '%d.%m.%Y') as date, time, id_schet, new_status, note, new_status_san, id_user FROM history_schet WHERE ".$zapros_for_mysql." LIMIT 1000");
+	require_once __DIR__.'/comfort-booking.php';
+	$html = '';
+	$data = $connect->getAll("SELECT h.*,r.id_obj,r.turist,r.agency,COALESCE(r.cb_submission_key,'')<>'' AS cb_request,
+		o.id AS local_object_id,o.name AS object_name FROM
+		(SELECT id AS history_id,DATE_FORMAT(date, '%d.%m.%Y') AS date,time,id_schet AS id,new_status,note,new_status_san,id_user
+		FROM history_schet WHERE date BETWEEN ?s AND ?s LIMIT 1000) h
+		LEFT JOIN reckoning r ON r.id=h.id LEFT JOIN object o ON o.id=r.id_obj", $date1,$date2 ?: $date1);
+	$cbObjects=cb_report_objects($data);
 	foreach($data as $row){
 		$date = $row["date"]." ".$row["time"];
-		$id_schet = $row["id_schet"];
+		$id_schet = $row["id"];
 		$status = $row["new_status"];
 		$status_san = $row["new_status_san"];
 		$note = $row["note"];
-		$id = $a["id"];
 		$manager = $connect->getOne("SELECT name FROM users WHERE id=?i", $row["id_user"]);
-		$row = $connect->getRow("SELECT new_status, new_status_san FROM history_schet WHERE id_schet=?i AND id<?i ORDER BY id DESC", $id_schet, $id);
-		$new_status = $row["new_status"];
-		$new_status_san = $row["new_status_san"];
+		$prior = $connect->getRow("SELECT new_status, new_status_san FROM history_schet WHERE id_schet=?i AND id<?i ORDER BY id DESC", $id_schet, $row['history_id']);
+		$new_status = $prior["new_status"] ?? null;
+		$new_status_san = $prior["new_status_san"] ?? null;
 		$note_status = "";
 		if($new_status){
 			if($new_status != $status){
@@ -1472,8 +1481,7 @@ function filter_history($connect){
 			if($note_status)
 				$note = $note_status."<br />".$note;
 		}
-		$row = $connect->getRow("SELECT turist, agency, rest, id_obj FROM reckoning WHERE id=?i", $id_schet);
-		$object = get_object($connect, $row["id_obj"]);
+		$object = isset($cbObjects[$id_schet]) ? cb_object_html($cbObjects[$id_schet]) : $row['object_name'];
 		if($row["turist"])
 			$client = $connect->getOne("SELECT surname FROM klient WHERE id=?i", $row["turist"]);
 		else

@@ -247,12 +247,13 @@ function view_my_profit($connect){
 	}
 	$table = "";
 	$array = array("raz" => 0, "raz_h" => 0, "reward" => 0, "reward_reg" => 0, "excess_stand" => 0, "excess_reg" => 0, "excess" => 0);
-	$data = $connect->getAll("SELECT reckoning.id, reckoning.sum, reckoning.rest, DATE_FORMAT(reckoning.date_z, '%d.%m.%Y') as zaezd, reckoning.id_obj, DATE_FORMAT(reckoning.date_v, '%d.%m.%Y') as vyezd, reckoning.active, region.man_reward_scheme AS man_reward_scheme FROM reckoning INNER JOIN object ON object.id=reckoning.id_obj LEFT OUTER JOIN region ON region.id = object.id_reg WHERE reckoning.id_user=?i AND reckoning.status=5 AND reckoning.date_z>=?s AND reckoning.date_z<=?s ORDER BY reckoning.id", $id_user, $date_start_month, $date_end_month);
+	require_once __DIR__.'/report/comfort-booking.php';
+	$data = report_plan_rows($connect,$id_user,$date_start_month,$date_end_month,true);
 	$all_reward = 0;
 	foreach($data as $row){
 		$id = $row["id"];
 		$active = $row["active"];
-		$object = get_object($connect, $row["id_obj"]);
+		$object = $row['object_name'];
 		$rest = explode(",", $row["rest"]);
 		$rest = array_diff($rest, array(""));
 		$index = 0;

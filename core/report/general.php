@@ -643,7 +643,7 @@ function filter_do($connect){
 		$zapros_for_mysql = " WHERE ".$zapros_for_mysql;
 	elseif($travellineConfirmedOnly)
 		$zapros_for_mysql = " WHERE 1=1";
-	$reportFields = "id, rest, turist, agency, date, id_user, sum, id_obj, date_z, date_v, status, status_san, status_agent, active, website, guaranteed, `source`, promo_code, form_booking, reckoning.state_program AS state_program, ".$travellineConfirmation." AS travelline_confirmed";
+	$reportFields = "id, COALESCE(cb_submission_key,'')<>'' AS cb_request, rest, turist, agency, date, id_user, sum, id_obj, date_z, date_v, status, status_san, status_agent, active, website, guaranteed, `source`, promo_code, form_booking, reckoning.state_program AS state_program, ".$travellineConfirmation." AS travelline_confirmed";
 	$zapros_for_mysql = "SELECT ".$reportFields." FROM reckoning " .$zapros_for_mysql.$travellineCondition." ORDER BY id";
 
     if($id_schet){
@@ -675,31 +675,12 @@ function filter_do($connect){
 			'price_tonia_ru', $reportObjectIds
 		), true);
 	}
-	$comfortBookingObjects = array();
-	$comfortBookingLookupFailed = false;
-	if($data){
-		require_once dirname(__DIR__).'/comfort-booking-moderation.php';
-		try {
-			foreach(array_chunk($data, 500) as $batch){
-				$requests = array();
-				foreach($batch as $entry) $requests[] = array('requestId'=>(int)$entry['id'], 'hotelId'=>max(0,(int)$entry['id_obj']));
-				$answer = cbm_request(array('action'=>'report-objects', 'requests'=>$requests));
-				if(!isset($answer['objects']) || !is_array($answer['objects'])) throw new RuntimeException('Invalid object lookup response');
-				foreach($answer['objects'] as $entry) $comfortBookingObjects[(int)$entry['requestId']] = $entry;
-			}
-		} catch(Throwable $e) {
-			$comfortBookingLookupFailed = true;
-			error_log('Comfort Booking report: object lookup unavailable');
-		}
-	}
+	require_once __DIR__.'/comfort-booking.php';
+	$comfortBookingObjects = cb_report_objects($data,null,$comfortBookingLookupFailed,true);
 	if($comfort_booking_filter){
-		if($comfortBookingLookupFailed){
-			$data = array();
-		}else{
-			$data = array_values(array_filter($data, function($entry) use ($comfortBookingObjects, $source_ids){
-				return isset($comfortBookingObjects[(int)$entry['id']]) || in_array((int)$entry['source'], $source_ids, true);
-			}));
-		}
+		$data = array_values(array_filter($data, function($entry) use ($comfortBookingObjects, $source_ids){
+			return isset($comfortBookingObjects[(int)$entry['id']]) || in_array((int)$entry['source'], $source_ids, true);
+		}));
 	}
 	$num = 0;
 	$all_id = "";
@@ -769,12 +750,13 @@ function filter_do($connect){
 			$manager = $connect->getOne("SELECT name FROM users WHERE id=?i", $row["id_user"]);
 			$status = $row["status"];
 			$date = date_change($row["date"]);
-			$object = get_object($connect, $row["id_obj"]);
-			$full_object = get_object($connect, $row["id_obj"], "place");
 			if(isset($comfortBookingObjects[(int)$row['id']])){
 				$cbObject = $comfortBookingObjects[(int)$row['id']];
 				$full_object = htmlspecialchars($cbObject['name'], ENT_QUOTES, 'UTF-8');
 				$object = $full_object.' <span class="label label-danger" style="margin-left:5px;font-size:100%" title="Comfort Booking" aria-label="Объект Comfort Booking">CB</span>';
+			}else{
+				$object = get_object($connect, $row["id_obj"]);
+				$full_object = get_object($connect, $row["id_obj"], "place");
 			}
 			$active = $row["active"];
 			$website = $row["website"];
@@ -1033,7 +1015,7 @@ function filter_do($connect){
 	<?php } ?>
 		<?php echo $all_id; ?>
 		<?php if($comfortBookingLookupFailed){ ?>
-		<div class="alert alert-warning"><?php echo $comfort_booking_filter ? 'Не удалось применить фильтр Comfort Booking. Обновите отчёт.' : 'Не удалось проверить метки CB на сайте. Часть меток может отсутствовать. Обновите отчёт.'; ?></div>
+		<div class="alert alert-warning"><?php echo $comfort_booking_filter ? 'Сайт не ответил. В отчёте могут отсутствовать старые заявки Comfort Booking без метки в CRM. Обновите отчёт.' : 'Не удалось проверить метки CB на сайте. Часть меток может отсутствовать. Обновите отчёт.'; ?></div>
 		<?php } ?>
 		<table id="tbl_filter" class="table table-condensed table-hover">
 		<thead>
@@ -1120,7 +1102,6 @@ function filter_do_by_object($connect){
 	$compare = $_POST["compare"];
 	$start = $_POST["start"];
 	$end = $_POST["end"];
-	$array_zapros = array();
 	$all = array("all_sum_c" => 0, "all_num_c" => 0, "all_sum_z" => 0, "all_num_z" => 0, "prev_all_sum_c" => 0, "prev_all_num_c" => 0, "prev_all_sum_z" => 0, "prev_all_num_z" => 0);
 	if($start AND $end){
 		$start = date_change($start, "-", ".");
@@ -1146,16 +1127,12 @@ function filter_do_by_object($connect){
 			$end_compare = ($year-1)."-12-31";
 		}
 	}
-	$array_zapros[1] = " (date>='".$start."' AND date<='".$end."') ";
-	$array_zapros[2] = " (date_z>='".$start."' AND date_z<='".$end."') ";
-	if($compare == 1){
-		$array_compare = array();
-		$array_compare[1] = " (date>='".$start_compare."' AND date<='".$end_compare."') ";
-		$array_compare[2] = " (date_z>='".$start_compare."' AND date_z<='".$end_compare."') ";
-	}
-	$data = $connect->getAll("SELECT id, name FROM object ORDER BY name");
+	require_once __DIR__.'/comfort-booking.php';
+	$periods = ['current'=>[$start,$end]];
+	if($compare == 1) $periods['previous']=[$start_compare,$end_compare];
+	$data = report_object_totals($connect,$periods);
 	$index_check = 0;
-	foreach($data as $row){
+	foreach($data as $id=>$row){
 		$index_check++;
 		if($index_check >= 10){
 			$index_check = 0;
@@ -1165,37 +1142,19 @@ function filter_do_by_object($connect){
 				return "<div class='alert alert-info'><i class='fa fa-info-circle'></i> Запрос принудительно завершен</div>";
 			}
 		}
-		$sum = array(1 => 0, 2 => 0);
-		$num = array(1 => 0, 2 => 0);
-		$id = $row["id"];
-		$object = $row["name"];
-		$object_name = get_object($connect, $id, "place");
-		foreach($array_zapros as $key => $zapros){
-			$data2 = $connect->getAll("SELECT sum FROM reckoning WHERE id_obj=?i AND ".$zapros." AND active!=3 AND status<=5", $id);
-			foreach($data2 as $row){
-				$sum[$key]+= $row["sum"];
-				$num[$key]++;
-			}
-		}
-		$sum_compare = array(1 => 0, 2 => 0);
-		$num_compare = array(1 => 0, 2 => 0);
-		$percent_sum_compare = array(1 => 0, 2 => 0);
-		$percent_num_compare = array(1 => 0, 2 => 0);
-		if($compare == 1){
-			foreach($array_compare as $key => $zapros){
-				$all_sum = $connect->getOne("SELECT SUM(sum) FROM reckoning WHERE id_obj=?i AND ".$zapros." AND active!=3 AND status<=5", $id);
-				$all_num = $connect->getOne("SELECT COUNT(*) FROM reckoning WHERE id_obj=?i AND ".$zapros." AND active!=3 AND status<=5", $id);
-				$sum_compare[$key]+= $all_sum;
-				$num_compare[$key]+= $all_num;
-				$all["prev_all_sum_c"]+= $sum_compare[1];
-				$all["prev_all_num_c"]+= $num_compare[1];
-				$all["prev_all_sum_z"]+= $sum_compare[2];
-				$all["prev_all_num_z"]+= $num_compare[2];
+		$object = isset($row['cb']) ? cb_object_html($row['cb']) : htmlspecialchars($row['name'],ENT_QUOTES,'UTF-8');
+		$object_name = htmlspecialchars(isset($row['cb']) ? $row['name'] : get_object($connect,$id,"place"),ENT_QUOTES,'UTF-8');
+		$percent_sum_compare = $percent_num_compare = [1=>'',2=>''];
+		foreach([1=>'c',2=>'z'] as $key=>$suffix){
+			list($sum[$key],$num[$key])=$row['current'][$key] ?? [0,0];
+			list($sum_compare[$key],$num_compare[$key])=$row['previous'][$key] ?? [0,0];
+			if($compare == 1){
+				$all["prev_all_sum_".$suffix]+= $sum_compare[$key];
+				$all["prev_all_num_".$suffix]+= $num_compare[$key];
 
-				if($sum_compare[$key] > 0 AND $num_compare[$key] > 0){
-					$percent_sum_compare[$key] = round(($sum[$key] - $sum_compare[$key]) / $sum_compare[$key] * 100);
-					$percent_num_compare[$key] = round(($num[$key] - $num_compare[$key]) / $num_compare[$key] * 100);
-				}
+				if($sum_compare[$key] <= 0 || $num_compare[$key] <= 0) continue;
+				$percent_sum_compare[$key] = round(($sum[$key] - $sum_compare[$key]) / $sum_compare[$key] * 100);
+				$percent_num_compare[$key] = round(($num[$key] - $num_compare[$key]) / $num_compare[$key] * 100);
 				if($percent_sum_compare[$key] == 0)
 					$percent_sum_compare[$key] = "";
 				if($percent_sum_compare[$key] > 0)
