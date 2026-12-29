@@ -1,14 +1,14 @@
 <?php
 require_once dirname(__DIR__).'/private-documents.php';
-function cb_voucher_signature($withStamp, $pdf) {
+function cb_voucher_signature($pdf) {
     // The contract's combined signature and seal belong to this director, regardless of the issuing office.
     $src='images/pechat/pechat1new.jpg';
     $src=$pdf ? dirname(__DIR__,2).'/'.$src : $src.'?v=2';
-    $signature=$withStamp ? '<img src="'.cb_doc_escape($src).'" />' : '____________________';
+    $signature='<img src="'.cb_doc_escape($src).'" />';
     return '<table cellspacing="0"><tr><td valign="middle">Генеральный директор</td>'
         .'<td valign="middle">'.$signature.'</td><td valign="middle">Терентьева О.Б.</td></tr></table>';
 }
-function cb_voucher_html($id, array $data, array $company, $withStamp=false, $pdf=false) {
+function cb_voucher_html($id, array $data, array $company, $pdf=false) {
     $b=$data['booking'];$s=$data['selection'];$stay=$b['roomStays'][0];
     $html='<page backtop="10mm" backbottom="10mm" backleft="10mm" backright="10mm"><style>p { margin:0 0 2mm; } td, th { padding:1mm; }</style>';
     $html.='<h2 style="text-align:center">ВАУЧЕР № '.(int)$id.'</h2>';
@@ -31,7 +31,7 @@ function cb_voucher_html($id, array $data, array $company, $withStamp=false, $pd
     $html.='<h3>Гости</h3><table border="1" cellpadding="5" cellspacing="0"><tr><th style="width:180px">Фамилия Имя Отчество</th><th style="width:85px">Дата рождения</th><th style="width:340px">Документ</th></tr>'.cb_doc_guest_rows($data).'</table>';
     $html.=cb_doc_customer($data);
     return $html.'<nobreak><p>Предъявите ваучер и документы гостей при заселении.</p>'
-        .cb_voucher_signature($withStamp,$pdf).'</nobreak></page>';
+        .cb_voucher_signature($pdf).'</nobreak></page>';
 }
 function review_cb_voucher($type, $id, $for, array $data) {
     global $directory;
@@ -39,8 +39,7 @@ function review_cb_voucher($type, $id, $for, array $data) {
     $count=filter_var($_GET['dubl']??1,FILTER_VALIDATE_INT);
     if (!$count || $count<1 || $count>10) {http_response_code(400);echo 'Количество ваучеров: от 1 до 10.';return;}
     $company=['Компания'=>$conf->firma,'Телефон'=>$conf->tel_firma,'E-mail'=>$conf->Email,'Сайт'=>$conf->web_site];
-    $withStamp=($_COOKIE['img']??'')==='1';
-    $content=str_repeat(cb_voucher_html($id,$data,$company,$withStamp,$type!=='HTML'),$count);
+    $content=str_repeat(cb_voucher_html($id,$data,$company,$type!=='HTML'),$count);
     if ($type==='HTML') {echo $content;return;}
     require_once $directory.'/core/lib/html2PDF/html2pdf.class.php';
     $pdf=new HTML2PDF('P','A4','en',array(0,0,0,0),'UTF-8');$pdf->setDefaultFont('dejavusans');$pdf->WriteHTML($content);

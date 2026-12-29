@@ -18,11 +18,9 @@ foreach(['contract','old_contract','schet'] as $form){
     docCheck(strpos($source,'cb_doc_hotel_html($cbDocument)')!==false && strpos($source,'cb_doc_room_note($note)')!==false,'hotel and note in '.$form);
 }
 $html=cb_voucher_html(999,$data,['Компания'=>'Тест']);
-docCheck(strpos($html,'Терентьева О.Б.')!==false && strpos($html,'<img')===false,'manual signature with stamp switched off');
-$signed=cb_voucher_html(999,$data,['Компания'=>'Тест'],true);
-docCheck(substr_count($signed,'images/pechat/pechat1new.jpg?v=2')===1 && strpos($signed,'Генеральный директор')!==false,'same signature image as the contract');
-docCheck(strpos($signed,'Терентьева О.Б.')>strpos($signed,'Заказчик:') && strpos($signed,'Терентьева О.Б.')<strpos($signed,'</nobreak>'),'signer at end with stamp');
-$print=cb_voucher_html(999,$data,['Компания'=>'Тест'],true,true);
+docCheck(substr_count($html,'images/pechat/pechat1new.jpg?v=2')===1 && strpos($html,'Генеральный директор')!==false,'same signature image as the contract');
+docCheck(strpos($html,'Терентьева О.Б.')>strpos($html,'Заказчик:') && strpos($html,'Терентьева О.Б.')<strpos($html,'</nobreak>'),'signer at end with stamp');
+$print=cb_voucher_html(999,$data,['Компания'=>'Тест'],true);
 docCheck(strpos($print,dirname(__DIR__).'/images/pechat/pechat1new.jpg"')!==false && strpos($print,'?v=2')===false,'local image path for PDF and email');
 docCheck(strpos($html,'Осталось получить от клиента')!==false&&strpos($html,'1000.00 RUB')!==false&&strpos($html,'Оплата при заезде')===false,'voucher uses live customer payment balance');
 foreach(['ВАУЧЕР','Гостевой дом Пример &amp; море','г. Сочи, ул. Морская, д. 5','TL-fixture','15.12.2026','17.12.2026','02.01.1980','03.02.2020','I-ТЕСТ №000000','Тестовый орган','1111 111111','0000 000000'] as $text)docCheck(strpos($html,$text)!==false,'Missing '.$text);
@@ -34,12 +32,12 @@ foreach(['contract.php','old_contract.php'] as $file){$code=file_get_contents(__
 foreach(['core/document/obmen.php','core/status.php'] as $file)docCheck(strpos(file_get_contents(__DIR__.'/../'.$file),'cbr_document_guard($connect,$id,$cbDocument,true)')!==false,'voucher guarded on dialog and download');
 if (($argv[1]??'')==='--pdf') {
     require __DIR__.'/../core/lib/html2PDF/html2pdf.class.php';
-    $pdf=new HTML2PDF('P','A4','en',array(0,0,0,0),'UTF-8');$pdf->setDefaultFont('dejavusans');$pdf->WriteHTML($html);$bytes=$pdf->Output('fixture.pdf','S');
-    docCheck(substr($bytes,0,5)==='%PDF-','PDF generated');
+    $pdf=new HTML2PDF('P','A4','en',array(0,0,0,0),'UTF-8');$pdf->setDefaultFont('dejavusans');$pdf->WriteHTML($print);$bytes=$pdf->Output('fixture.pdf','S');
+    docCheck(substr($bytes,0,5)==='%PDF-' && strpos($bytes,file_get_contents(__DIR__.'/../images/pechat/pechat1new.jpg'))!==false,'PDF embeds contract signature and seal');
     file_put_contents(sys_get_temp_dir().'/cb-document-fixture.pdf',$bytes);
     $data['booking']['roomStays'][0]['guests']=array_fill(0,10,$person);
     $data['documents']['guests']=array_fill(0,10,['birthDate'=>'1980-01-02','passport'=>'0000 000000','passportIssuedBy'=>str_repeat('Тестовый орган выдачи ',20),'passportIssueDate'=>'2020-02-03']);
-    $long=cb_voucher_html(999,$data,['Компания'=>'Тест','Телефон'=>'+70000000000','E-mail'=>'test@example.test','Сайт'=>'example.test']);
+    $long=cb_voucher_html(999,$data,['Компания'=>'Тест','Телефон'=>'+70000000000','E-mail'=>'test@example.test','Сайт'=>'example.test'],true);
     $pdf=new HTML2PDF('P','A4','en',array(0,0,0,0),'UTF-8');$pdf->setDefaultFont('dejavusans');$pdf->WriteHTML($long);
     file_put_contents(sys_get_temp_dir().'/cb-document-long-fixture.pdf',$pdf->Output('fixture.pdf','S'));
     echo 'PDF fixture: '.strlen($bytes)." bytes\n";
