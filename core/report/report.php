@@ -165,7 +165,7 @@ function month_payment_report($connect){
 	return $html;
 }
 
-function filter_payment($connect){
+function filter_payment($connect, callable $lookup = null){
 	global $session_login;
 	$office_color = array(1 => "#FFF", 2 => "#AAA6FF", 3 => "#98F58B", 4 => "#FFB6D3");
 	if((isset($_POST["type"]) AND $_POST["type"] == "update") AND $_COOKIE["filter"]){
@@ -212,12 +212,11 @@ function filter_payment($connect){
 	$type_pay_tbl = $_POST["type_pay"];
 	$showHoldings = (int)$_POST["show_holdings"];
 	$cardPaymentTypes = (int)$_POST["card_payment_types"];
-	$count = $_POST;
 	$id_file = array();
+    $missingLocalFor1C = false;
 	$str = "";
 	$html = "";
 	foreach($_POST as $key => $value){
-		$count--;
 		$str.= $key."===".$value;
 		if($str)
 			$str.= ";;;";
@@ -334,26 +333,48 @@ function filter_payment($connect){
         $zapros_for_mysql .= " `users`.`id` = ".$manager_id;
     }
 
-	$zapros_for_mysql_cond = $zapros_for_mysql;
-	if($manager_id)
-	    $zapros_for_mysql = "SELECT (SELECT `position_reck`.`reward` FROM `position_reck` WHERE `position_reck`.`schet` = `payment`.`schet` ORDER BY (`position_reck`.`reward` > 0) DESC LIMIT 1) AS `position_reward`, `payment`.`id`, `payment`.`processed`, DATE_FORMAT(payment.date, '%d.%m.%Y') as date, payment.sum, `users`.`office`, `payment`.`status` AS payment_status, `payment`.`type`, payment.pay_method, payment.pay_number, payment.schet, payment.class, payment.bank_com, reckoning.rest, reckoning.id_obj, reckoning.sum as sum_reck, reckoning.id_user, reckoning.agency, reckoning.id_obj, reckoning.turist, DATE_FORMAT(reckoning.date_z, '%d.%m.%Y') as date_z, reckoning.status, reckoning.status_san, `reckoning`.`reward` AS `reckoning_reward`, `reckoning`.`id_dis` AS `reckoning_id_dis`, `reckoning`.`exclude_bank_commission` AS `reckoning_exclude_bank_commission`, `object`.`reward` AS `object_reward`, `commission`.`value` AS `agency_commission` FROM payment INNER JOIN reckoning ON reckoning.id=payment.schet INNER JOIN users ON `reckoning`.`id_user`=`users`.`id` INNER JOIN `object` ON `reckoning`.`id_obj` = `object`.`id` LEFT JOIN `commission` ON `reckoning`.`id_com` = `commission`.`id` WHERE ".$zapros_for_mysql." ORDER BY payment.id";
-	else
-        $zapros_for_mysql = "SELECT (SELECT `position_reck`.`reward` FROM `position_reck` WHERE `position_reck`.`schet` = `payment`.`schet` ORDER BY (`position_reck`.`reward` > 0) DESC LIMIT 1) AS `position_reward`, `payment`.`id`, `payment`.`processed`, DATE_FORMAT(payment.date, '%d.%m.%Y') as date, payment.sum, `users`.`office`, `payment`.`status` AS payment_status, `payment`.`type`, payment.pay_method, payment.pay_number, payment.schet, payment.class, payment.bank_com, reckoning.rest, reckoning.id_obj, reckoning.sum as sum_reck, reckoning.id_user, reckoning.agency, reckoning.id_obj, reckoning.turist, DATE_FORMAT(reckoning.date_z, '%d.%m.%Y') as date_z, reckoning.status, reckoning.status_san, `reckoning`.`reward` AS `reckoning_reward`, `reckoning`.`id_dis` AS `reckoning_id_dis`, `reckoning`.`exclude_bank_commission` AS `reckoning_exclude_bank_commission`, `object`.`reward` AS `object_reward`, `commission`.`value` AS `agency_commission` FROM payment LEFT JOIN reckoning ON reckoning.id=payment.schet LEFT JOIN users ON `reckoning`.`id_user`=`users`.`id` INNER JOIN `object` ON `reckoning`.`id_obj` = `object`.`id` LEFT JOIN `commission` ON `reckoning`.`id_com` = `commission`.`id` WHERE ".$zapros_for_mysql." ORDER BY payment.id";
+    // CB properties live on the website. Keep one row per payment even without a local object.
+    $data = $connect->getAll("SELECT
+        (SELECT pr.reward FROM position_reck pr WHERE pr.schet=payment.schet ORDER BY (pr.reward>0) DESC LIMIT 1) AS position_reward,
+        payment.id, payment.processed, DATE_FORMAT(payment.date, '%d.%m.%Y') AS date, payment.sum,
+        users.office, payment.status AS payment_status, payment.type, payment.pay_method, payment.pay_number,
+        payment.schet, payment.class, payment.bank_com, reckoning.rest, reckoning.id_obj, reckoning.sum AS sum_reck,
+        reckoning.id_user, reckoning.agency, reckoning.turist, DATE_FORMAT(reckoning.date_z, '%d.%m.%Y') AS date_z,
+        reckoning.status, reckoning.status_san, reckoning.id_dis AS reckoning_id_dis,
+        COALESCE(reckoning.cb_submission_key,'')<>'' AS cb_request,
+        o.id AS local_object_id, o.name AS local_object_name, o.reward AS object_reward, commission.value AS agency_commission
+        FROM payment INNER JOIN reckoning ON reckoning.id=payment.schet
+        LEFT JOIN users ON reckoning.id_user=users.id
+        LEFT JOIN `object` o ON reckoning.id_obj=o.id
+        LEFT JOIN commission ON reckoning.id_com=commission.id
+        WHERE (".$zapros_for_mysql.") ORDER BY payment.id");
 
-    echo '<span class="zapros_for_mysql" style="display: none">'.$zapros_for_mysql.'</span>';
-
-    $data = $connect->getAll($zapros_for_mysql);
+    require_once dirname(__DIR__).'/comfort-booking-objects.php';
+    require_once dirname(__DIR__).'/comfort-booking-reward.php';
+    $lookups = [];
+    foreach ($data as $row) {
+        if ($row['cb_request'] || ($row['local_object_id']===null && $row['id_obj']>0)) {
+            $lookups[$row['schet']] = ['id'=>$row['schet'], 'id_obj'=>$row['id_obj']];
+        }
+    }
+    $lookup = $lookup ?? 'cb_objects';
+    $cbObjects = $lookups ? $lookup($lookups) : [];
 
 	$pay_groups = [];
 	$all_reward = 0;
 	foreach($data as $row){
-		echo '<pre style="display: none;">'.$row['schet'].'</pre>';
+        $cbObject = $cbObjects[(int)$row['schet']] ?? null;
+        $isCb = $row['cb_request'] || $cbObject;
+        // A missing unrelated or deleted object is not proof of a CB booking.
+        if (!$isCb && $row['local_object_id']===null) continue;
+        if ($row['cb_request']) $row['object_reward'] = CB_REWARD_PERCENT;
 
 		$all_fio = "";
 		$id = $row["schet"];
 		$payment_id = $row['id'];
 
-		if(in_array($row['type'],[1,2,6])) {
+        // CB office earnings are already added per payment below. Do not recalculate them via the local catalogue.
+		if(!$isCb && in_array($row['type'],[1,2,6])) {
           if (!isset($pay_groups[$id])) {
             $pay_groups[$id] = [$row['id']];
           }
@@ -365,7 +386,9 @@ function filter_payment($connect){
 		    //$reward -=
         }
 
-		$id_file[] = $id;
+        // The separate 1C exporter needs local counterparty and nomenclature codes.
+        if ($row['local_object_id']!==null) $id_file[] = $id;
+        else $missingLocalFor1C = true;
 		$class = $row["class"];
 		$date = $row["date"];
 		if(!is_null($row['processed']))
@@ -385,7 +408,9 @@ function filter_payment($connect){
 		if($type_opl == 5){
 			$office_pay = $connect->getOne("SELECT office FROM users WHERE id=?i", $row["id_user"]);
 		}
-		$object = get_object($connect, $row["id_obj"]);
+        $object = $isCb
+            ? cb_object_html($cbObject ?: ['name'=>'Объект №'.(int)$row['id_obj']])
+            : $row['local_object_name'];
 		if(!$pay_number)
 			$pay_number = "-";
 		if($row["agency"]){
@@ -666,7 +691,7 @@ function filter_payment($connect){
 			//$html.= "<td valign='top' style='text-align: center;'>".$reward."</td>";
 			$html.= "<td valign='top' style='text-align: center;'>".$sum_bank_kom." (".$row['bank_com']."%)</td>";
 			$html.= "<td valign='top' style='text-align: center;'>".$manager."</td>";
-			if($type_pay_tbl == 1 OR $type_pay_tbl == 3 OR $type_pay_tbl == 4)
+			if($type_pay_tbl === "1-3" OR $type_pay_tbl == 1 OR $type_pay_tbl == 3 OR $type_pay_tbl == 4)
 				$html.= "<td valign='top' style='text-align: center;'>".$type_opl_text."</td>";
 			if($type_pay_tbl == 2 OR $type_pay_tbl == 3 OR $type_pay_tbl == 4)
 				$html.= "<td valign='top' style='text-align: center;'>".$pay_number."</td>";
@@ -893,7 +918,12 @@ else {
 		<?php } ?>
 	<?php } ?>
 		<div class="text-right" style="margin: 10px">
+            <?php if ($missingLocalFor1C) { ?>
+                <span class="text-muted">Заявки Comfort Booking без карточки объекта в CRM не входят в файл 1С. В Excel доступны все строки отчёта.</span>
+            <?php } ?>
+            <?php if ($id_file) { ?>
 			<a class="btn btn-success btn-sm" href="document.php?func=save_file_1C_sync&id=<?php echo implode('-', $id_file); ?>" target="_blank"><i class="fa fa-file-text-o"></i> Сохранить в файл</a>
+            <?php } ?>
 		</div>
 	</div>
 	<table class="tbl-filter table table-hover table-condensed">

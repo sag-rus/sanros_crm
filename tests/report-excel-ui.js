@@ -70,6 +70,9 @@ async function test() {
     assert.deepEqual(await download('#filter_res'), [
         ['Месяц','Оплаты туриста — Кол-во','Оплаты туриста — Сумма'],['Январь','15','15000.5'],['Итого','','15000.5']
     ]);
+    w.CrmReportExcel.attach(panel.html('<table class="tbl-filter table"><thead><tr><th>№</th><th>Объект</th><th>Сумма платежа</th></tr></thead>'+
+        '<tbody><tr><td>21</td><td>Отель &amp; СПА <span class="label label-danger" title="Comfort Booking">CB</span></td><td>750.00</td></tr></tbody></table>'),'Платежи');
+    assert.deepEqual((await download('#filter_res'))[1],['21','Отель & СПА CB','750']);
     w.CrmReportExcel.attach(panel.html('<table class="table"><tr><th>Объект</th><th colspan="2">Заездов</th></tr>'+
         '<tr><td>Санаторий</td><td>10</td><td><i class="fa fa-long-arrow-down"></i> 20%</td></tr></table>'),'Объекты');
     assert.deepEqual((await download('#filter_res'))[1],['Санаторий','10','-0.2']);
