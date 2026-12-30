@@ -93,6 +93,18 @@
     "/var/www/html/CRM/core/cron/update-data-server-39.php",
     "service supervisor restart"
   ],
+  "required_absent": [
+    "/var/www/html/CRM/core/sync/check-booking-new.php",
+    "/var/www/html/CRM/core/sync/fast-requests-0.php",
+    "/var/www/html/CRM/core/sync/fast-requests-1.php",
+    "/var/www/html/CRM/core/sync/fast-requests-2.php",
+    "/var/www/html/CRM/core/sync/fast-requests-3.php",
+    "/var/www/html/CRM/core/sync/fast-requests-4.php",
+    "/var/www/html/CRM/core/sync/fast-requests-5.php",
+    "/var/www/html/CRM/core/sync/fast-requests-6.php",
+    "/var/www/html/CRM/core/sync/fast-requests-7.php",
+    "/var/www/html/CRM/core/sync/fast-requests-8.php"
+  ],
   "source_sha256": {
     "core/upload/price.php": "17b646ff73d088dfa7964e7375158820717450a76de4c94d5720629d68fd360f",
     "core/sync/check-data.php": "c117b350d92cd180fb6c4f56086a80c6c5442bf2f391d63588d8ff463215b679",
@@ -136,16 +148,7 @@
     "core/cron/update-data-server-36.php": "e7815d1ae90ebc36e9541e772675a9eec6d9545c1430ad1c0fa1e4ada32097a7",
     "core/cron/update-data-server-37.php": "156e28d044e049de4e0ef4dc8f50abf96c27f59e31f7dbe72ebdc67d04f8bd1b",
     "core/cron/update-data-server-38.php": "ba7a13c0f01908ef93e2ae51939ec295bb94a3ad83ee982db40c7a5076eae110",
-    "core/cron/update-data-server-39.php": "e8388a04f7f9732b3e9e83bd2d01f0a02a8667995c87cd89849b2c9a63044b66",
-    "core/sync/fast-requests-0.php": "74df77a26b242a8130a9364433da05017b02e4d881d5cf08e1a293a9b6e45bf9",
-    "core/sync/fast-requests-1.php": "b587bff0f3b0116749b0f3a32816e15620a59b35a37a899d7e4fb88921f954af",
-    "core/sync/fast-requests-2.php": "b0a5c2c7e51e1e75c6198742c965d51586c28865b21a131222f292a0d4b06adc",
-    "core/sync/fast-requests-3.php": "376e92bdd2478ffcf21dc592a9a57afbca40016c90ea0c004bd6f33a375fccc1",
-    "core/sync/fast-requests-4.php": "f75956c6df92aa360cb4928026b9786f2750cc050ebbe8786313421772cc89b6",
-    "core/sync/fast-requests-5.php": "9df22cae8d0e75f61bf81fd4254bcd41db59eadb91496d90282170ae0c6af5c9",
-    "core/sync/fast-requests-6.php": "d4384c08781554dcdbdcd4700574c808837a33338fca59624f8f2067f62a92b7",
-    "core/sync/fast-requests-7.php": "8b10081547f9fb93b20736e32ecd0bd85c31f7cce99a08001675f2dbdff6841b",
-    "core/sync/fast-requests-8.php": "7baa6645b7b0bce1291995125f5419a6b60cc724141ca348cd48497655ef5ae9"
+    "core/cron/update-data-server-39.php": "e8388a04f7f9732b3e9e83bd2d01f0a02a8667995c87cd89849b2c9a63044b66"
   },
   "supervisor": {
     "path": "/etc/supervisor/conf.d/crm.conf",

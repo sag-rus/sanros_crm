@@ -25,5 +25,5 @@ foreach(array_keys(ptl_live_providers()) as $id){
  $changed=$response;$changed['offers'][0]['total']='80000.00';liveReject(function()use($d,$db,$changed){price_live_booking_verify($d,$db,function()use($changed){return $changed;});});
  $db->inactive=true;liveReject(function()use($d,$db,$fetch){price_live_booking_verify($d,$db,$fetch);});
 }
-$endpoint=file_get_contents(__DIR__.'/../kostyl_booking.php');liveAssert(strpos($endpoint,'if($type_index == 3 && !$price_tonia_booking)')!==false);
+$endpoint=file_get_contents(__DIR__.'/../kostyl_booking.php');liveAssert(strpos($endpoint,'if($type_index == 3 && !$price_tonia_booking && !defined(\'CB_SITE_INTAKE\'))')!==false);
 echo "PASS live CRM: exact totals, mappings, source confirmation, stale/foreign/tampered quotes and inactive inventory\n";

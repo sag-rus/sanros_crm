@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__.'/../../vendor/autoload.php';
+require_once __DIR__.'/sync-acknowledged.php';
 
 function sync_objects_api($connect){
 	global $session_login;
@@ -281,20 +282,8 @@ function sync_objects_api($connect){
 			print_r($res);
 			echo '</pre>';*/
 
-			if(array_key_exists('success',$res)) {
-				$success = (bool)(int)$res['success'];
-				if($success) {
-					if(!sync_bounds($connect,[
-						'type' => 'sights',
-						'id' => $sight['id']
-					])) {
-						//return FALSE;
-						$connect->query("UPDATE `sights` SET `synchronized` = '1' WHERE `id` = ?i",$sight['id']);
-					}
-					else {
-						$connect->query("UPDATE `sights` SET `synchronized` = '1' WHERE `id` = ?i",$sight['id']);
-					}
-				}
+			if (sites_sync_acknowledged($connect, $res, ['type' => 'sights', 'id' => $sight['id']])) {
+				$connect->query("UPDATE `sights` SET `synchronized` = '1' WHERE `id` = ?i",$sight['id']);
 			}
 		}
 		
@@ -328,13 +317,8 @@ function sync_objects_api($connect){
 			print_r($res);
 			echo '</pre>';*/
 
-			if(array_key_exists('success',$res)) {
-				$success = (bool)(int)$res['success'];
-				if($success) {
-					$connect->query("UPDATE `months` SET `synchronized` = '1' WHERE `id` = ?i",$month['id']);
-				} else {
-					$connect->query("UPDATE `months` SET `synchronized` = '1' WHERE `id` = ?i",$month['id']);
-				}
+			if (sites_sync_acknowledged($connect, $res)) {
+				$connect->query("UPDATE `months` SET `synchronized` = '1' WHERE `id` = ?i",$month['id']);
 			}
 		}		
 
@@ -363,20 +347,8 @@ function sync_objects_api($connect){
 			print_r($res);
 			echo '</pre>';*/
 
-			if(array_key_exists('success',$res)) {
-				$success = (bool)(int)$res['success'];
-				if($success) {
-					if(!sync_bounds($connect,[
-						'type' => 'treatment_procedure',
-						'id' => $procedure['id']
-					])) {
-						//return FALSE;
-						$connect->query("UPDATE `procedure` SET `synchronized` = '1' WHERE `id` = ?i",$procedure['id']);
-					}
-					else {
-						$connect->query("UPDATE `procedure` SET `synchronized` = '1' WHERE `id` = ?i",$procedure['id']);
-					}
-				}
+			if (sites_sync_acknowledged($connect, $res, ['type' => 'treatment_procedure', 'id' => $procedure['id']])) {
+				$connect->query("UPDATE `procedure` SET `synchronized` = '1' WHERE `id` = ?i",$procedure['id']);
 			}
 		}		
 
@@ -403,19 +375,8 @@ function sync_objects_api($connect){
 
 			$res = json_decode($res->getBody(),true);
 
-			if(array_key_exists('success',$res)) {
-				$success = (bool)(int)$res['success'];
-				if($success) {
-					if(!sync_bounds($connect,[
-						'type' => 'author',
-						'id' => $author['id']
-					])) {
-						$connect->query("UPDATE `authors` SET `synchronized` = '1' WHERE `id` = ?i",$author['id']);
-					}
-					else {
-						$connect->query("UPDATE `authors` SET `synchronized` = '1' WHERE `id` = ?i",$author['id']);
-					}
-				}
+			if (sites_sync_acknowledged($connect, $res, ['type' => 'author', 'id' => $author['id']])) {
+				$connect->query("UPDATE `authors` SET `synchronized` = '1' WHERE `id` = ?i",$author['id']);
 			}
 		}		
 

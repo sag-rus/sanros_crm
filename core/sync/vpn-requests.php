@@ -5,6 +5,7 @@ $directory = dirname(__FILE__)."/../..";
 define("_FOLDERSITE_", $directory);
 
 include_once($directory."/core/sync/API/client.php");
+require_once __DIR__."/API/site-callback.php";
 include_once($directory."/core/functions.php");
 include_once($directory."/core/lib/sms.php");
 include_once($directory."/core/lib/Mysql.Class.php");
@@ -140,10 +141,20 @@ if(!$connect || !$connect->getRow("SELECT `id` FROM `object` LIMIT 1")) {
 
 try {
 
-  $request = json_decode($_POST['request'], true);  
+  $request = json_decode($_POST['request'] ?? '', true);
+  if (!is_array($request) || !is_string($request['action'] ?? null) || !is_string($request['data'] ?? null)) {
+    http_response_code(400);
+    echo json_encode(['success' => 0]);
+    exit;
+  }
 
-  $connect -> query("INSERT INTO `1_vpn_req_log` SET `id`=0, `datetime`=NOW(), `ip`='$_POST[ip]', `action`='$request[action]', `query`='".print_r($request, true)."'");
-  $log_id = $connect->insertId();  
+  // Account and callback payloads may contain credentials, sessions or contacts.
+  $private = in_array(strtolower($request['action']), [
+    'authorization', 'authentication', 'registration', 'generate_phone_token', 'site_order_callback'
+  ], true);
+  $connect->query("INSERT INTO `1_vpn_req_log` SET `datetime`=NOW(), `ip`=?s, `action`=?s, `query`=?s",
+    $_POST['ip'] ?? '', $request['action'], $private ? '[private]' : print_r($request, true));
+  $log_id = $connect->insertId();
 
   if(isset($request['action']) && isset($request['data'])) {
 
@@ -184,7 +195,8 @@ try {
 
   }
 
-  $connect -> query("UPDATE `1_vpn_req_log` SET `answer`='ANSWER: ".print_r($respAr, true)."' WHERE `id`=$log_id");
+  $connect->query("UPDATE `1_vpn_req_log` SET `answer`=?s WHERE `id`=?i",
+    $private ? '[private]' : 'ANSWER: '.print_r($respAr, true), $log_id);
 
   echo json_encode($respAr);
 

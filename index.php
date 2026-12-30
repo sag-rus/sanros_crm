@@ -1,5 +1,5 @@
 <?php
-	$version = "29-12-2026-5";
+	$version = "30-12-2026";
     $loader = require( __DIR__ . '/vendor/autoload.php');
     /*$payment = new \App\lib\payment\Sberbank\BookingPayment([
 
