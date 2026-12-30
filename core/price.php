@@ -1289,13 +1289,34 @@ function edit_date_price_manager($connect){
 	return $html;
 }
 
+function validate_manager_price_period($period){
+	foreach (['start' => 'начала', 'end' => 'окончания'] as $field => $label) {
+		$date = $period[$field] ?? null;
+		if (!is_string($date) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $parts)
+			|| !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+			http_response_code(422);
+			echo 'Укажите корректную дату '.$label.' периода цен.';
+			return false;
+		}
+	}
+	// Both values are calendar dates in YYYY-MM-DD. A single day is valid.
+	if ($period['end'] < $period['start']) {
+		http_response_code(422);
+		echo 'Дата окончания не может быть раньше даты начала.';
+		return false;
+	}
+	return true;
+}
+
 function save_date_price_manager($connect){
 	if (price_tonia_block_price_write($connect, ['object'=>$_POST['id']??0])) return false;
+	if (!validate_manager_price_period($_POST)) return false;
 	$connect->query("INSERT INTO date_price(id_obj, start, end) VALUES (?i, ?s, ?s)", $_POST["id"], $_POST["start"], $_POST["end"]);
 }
 
 function update_date_price_manager($connect){
 	if (price_tonia_block_price_write($connect, ['date'=>$_POST['id']??0])) return false;
+	if (!validate_manager_price_period($_POST)) return false;
 	$id = $_POST["id"];
 	$connect->query("UPDATE date_price SET start=?s, end=?s, synchronized = 0 WHERE id=?i", $_POST["start"], $_POST["end"], $id);
 	return $connect->getOne("SELECT id_obj FROM date_price WHERE id=?i", $id);

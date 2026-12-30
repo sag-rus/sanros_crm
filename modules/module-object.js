@@ -738,25 +738,42 @@ function add_new_date_manager(id){
 }
 
 function save_date_price_manager(id){
-	var start = $('#date-start').attr('date');
-	var end = $('#date-end').attr('date');
-	if(!start)
-		show_warning('.date-price', 'Введите дату начала');
-	else if(!end)
-		show_warning('.date-price', 'Введите дату окончания');
-	else{
-		var str = 'func=save_date_price_manager&id=' + id + '&start=' + start + '&end=' + end;
-		$.ajax({
-			url: 'mysql.php',
-			type: 'POST',
-			data: str,
-			success: function(html){
-				remove_all_windows();
-				show_alert('Готово...');
-				view_dates_price_object(id);
-			}
-		});
+	submit_price_period('save_date_price_manager', id);
+}
+
+function submit_price_period(action, id){
+	var start = $('.date-price #date-start').val();
+	var end = $('.date-price #date-end').val();
+	if (!start) return show_warning('.date-price', 'Введите дату начала', false);
+	if (!end) return show_warning('.date-price', 'Введите дату окончания', false);
+
+	try {
+		start = $.datepicker.formatDate('yy-mm-dd', $.datepicker.parseDate('dd.mm.yy', start));
+		end = $.datepicker.formatDate('yy-mm-dd', $.datepicker.parseDate('dd.mm.yy', end));
+	} catch (error) {
+		return show_warning('.date-price', 'Укажите корректные даты начала и окончания периода цен.', false);
 	}
+	if (end < start) {
+		return show_warning('.date-price', 'Дата окончания не может быть раньше даты начала.', false);
+	}
+
+	$.ajax({
+		url: 'mysql.php',
+		type: 'POST',
+		data: {func: action, id: id, start: start, end: end},
+		success: function(object) {
+			remove_all_windows();
+			show_alert('Готово...');
+			view_dates_price_object(action === 'save_date_price_manager' ? id : object);
+		},
+		error: function(xhr) {
+			var message = 'Не удалось сохранить период цен. Попробуйте ещё раз.';
+			if ((xhr.status === 422 || xhr.status === 403) && xhr.responseText) {
+				message = $('<div>').text(xhr.responseText).html();
+			}
+			show_warning('.date-price', message, false);
+		}
+	});
 }
 
 function edit_date_price_manager(){
@@ -773,25 +790,7 @@ function edit_date_price_manager(){
 }
 
 function update_date_price_manager(id){
-	var start = $('#date-start').attr('date');
-	var end = $('#date-end').attr('date');
-	if(!start)
-		show_warning('.date-price', 'Введите дату начала', false);
-	else if(!end)
-		show_warning('.date-price', 'Введите дату окончания', false);
-	else{
-		var str = 'func=update_date_price_manager&id=' + id + '&start=' + start + '&end=' + end;
-		$.ajax({
-			url: 'mysql.php',
-			type: 'POST',
-			data: str,
-			success: function(object){
-				remove_all_windows();
-				show_alert('Готово...');
-				view_dates_price_object(object);
-			}
-		});
-	}
+	submit_price_period('update_date_price_manager', id);
 }
 
 function show_dates_copy_prices(){
