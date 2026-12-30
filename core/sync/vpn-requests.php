@@ -6,6 +6,7 @@ define("_FOLDERSITE_", $directory);
 
 include_once($directory."/core/sync/API/client.php");
 require_once __DIR__."/API/site-callback.php";
+require_once __DIR__."/booking-response-log.php";
 include_once($directory."/core/functions.php");
 include_once($directory."/core/lib/sms.php");
 include_once($directory."/core/lib/Mysql.Class.php");
@@ -152,9 +153,19 @@ try {
   $private = in_array(strtolower($request['action']), [
     'authorization', 'authentication', 'registration', 'generate_phone_token', 'site_order_callback'
   ], true);
-  $connect->query("INSERT INTO `1_vpn_req_log` SET `datetime`=NOW(), `ip`=?s, `action`=?s, `query`=?s",
-    $_POST['ip'] ?? '', $request['action'], $private ? '[private]' : print_r($request, true));
-  $log_id = $connect->insertId();
+  $bookingResponse = strcasecmp($request['action'], 'get_booking_data') === 0;
+  $log_id = 0;
+  try {
+    if ($connect->query("INSERT INTO `1_vpn_req_log` SET `datetime`=NOW(), `ip`=?s, `action`=?s, `query`=?s",
+      $_POST['ip'] ?? '', $request['action'], $private ? '[private]' : print_r($request, true))) {
+      $log_id = $connect->insertId();
+    }
+  } catch (Throwable $e) {
+    if (!$bookingResponse) throw $e;
+  }
+  if ($bookingResponse && !$log_id) {
+    error_log('Booking response log failed: stage=request');
+  }
 
   if(isset($request['action']) && isset($request['data'])) {
 
@@ -195,10 +206,15 @@ try {
 
   }
 
-  $connect->query("UPDATE `1_vpn_req_log` SET `answer`=?s WHERE `id`=?i",
-    $private ? '[private]' : 'ANSWER: '.print_r($respAr, true), $log_id);
+  $json = json_encode($respAr);
+  if ($bookingResponse) {
+    BookingResponseLog::write($connect, $log_id, $json, count($respAr['result'] ?? []));
+  } elseif ($log_id) {
+    $connect->query("UPDATE `1_vpn_req_log` SET `answer`=?s WHERE `id`=?i",
+      $private ? '[private]' : 'ANSWER: '.print_r($respAr, true), $log_id);
+  }
 
-  echo json_encode($respAr);
+  echo $json;
 
 }
 catch (Exception $e) {
