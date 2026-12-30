@@ -111,11 +111,14 @@ def save_private(directory, name, data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply', action='store_true', help='Apply the printed retirement plan')
+    parser.add_argument('--booking-relay-only', action='store_true',
+                        help='Only retire the old booking poller; never touch Supervisor or other jobs')
     args = parser.parse_args()
     if os.geteuid() != 0:
         raise RuntimeError('Run as root on the deployment host')
     root = os.path.realpath(os.path.join(os.path.dirname(__file__), '..'))
-    manifest = json.loads(read(os.path.join(root, 'deploy/obsolete-jobs.json')).decode('utf8'))
+    plan = 'booking-relay-retirement.json' if args.booking_relay_only else 'obsolete-jobs.json'
+    manifest = json.loads(read(os.path.join(root, 'deploy', plan)).decode('utf8'))
     if root != manifest['server_root']:
         raise RuntimeError('Unexpected deployment directory')
     def git(*values):

@@ -1,0 +1,11 @@
+{
+  "id": "crm-booking-relay-20261230",
+  "server_root": "/var/www/html/CRM",
+  "cron_user": "root",
+  "remove_cron": [
+    "*/1 * * * * /usr/bin/php /var/www/html/CRM/core/sync/check-booking-new.php"
+  ],
+  "guard_commands": ["check-booking-new.php", "fast-requests-"],
+  "required_absent": ["/var/www/html/CRM/core/sync/check-booking-new.php"],
+  "source_sha256": {}
+}

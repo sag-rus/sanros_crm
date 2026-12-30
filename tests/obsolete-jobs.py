@@ -13,6 +13,18 @@ with open(os.path.join(ROOT, 'deploy/obsolete-jobs.json')) as stream:
 
 
 class RetirementTests(unittest.TestCase):
+    def test_booking_relay_only(self):
+        with open(os.path.join(ROOT, 'deploy/booking-relay-retirement.json')) as stream:
+            plan = json.load(stream)
+        self.assertNotIn('supervisor', plan)
+        self.assertEqual(len(plan['remove_cron']), 1)
+        keep = b'*/1 * * * * /usr/bin/php /var/www/html/CRM/core/sync/check-booking.php\n'
+        job = (plan['remove_cron'][0] + '\n').encode()
+        self.assertEqual(retirement.transform_crontab(keep + job, plan), (keep, plan['remove_cron']))
+        self.assertEqual(retirement.transform_crontab(keep, plan), (keep, []))
+        with self.assertRaises(RuntimeError):
+            retirement.transform_crontab(job.replace(b'*/1', b'*/2'), plan)
+
     def test_preserves_other_jobs_and_comments_exactly(self):
         retained = b'SHELL=/bin/sh\n# Keep this operator note\n7 4 * * * /usr/local/bin/nightly-backup\n'
         commented = ('#' + MANIFEST['remove_cron'][0] + '\n').encode()
